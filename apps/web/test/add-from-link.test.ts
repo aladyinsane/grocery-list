@@ -6,7 +6,7 @@
  * has synced (principle 2).
  */
 
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Item } from '@grocery/shared';
@@ -127,19 +127,37 @@ describe('whether the list can be trusted', () => {
 });
 
 describe('saying the added items are synced', () => {
+  const confirmed = (id: string, rev = 3): Item => ({ ...item(id), id, revision: rev });
+
   it('waits while offline or while the queue has items', () => {
-    expect(addOutcome(snapshot({ status: 'offline' }), ['eggs'])).toBe('offline');
-    expect(addOutcome(snapshot({ pendingCount: 1 }), ['eggs'])).toBe('sending');
+    expect(addOutcome(snapshot({ status: 'offline' }), ['a'])).toBe('offline');
+    expect(addOutcome(snapshot({ pendingCount: 1 }), ['a'])).toBe('sending');
   });
 
-  it('says synced only when every added item is on the list', () => {
-    expect(addOutcome(snapshot({ items: [item('eggs', true)] }), ['eggs'])).toBe('synced');
-    expect(addOutcome(snapshot({ items: [] }), ['eggs'])).toBe('missing');
+  it('says synced only when the server has confirmed every new id', () => {
+    expect(addOutcome(snapshot({ items: [confirmed('a'), confirmed('b')] }), ['a', 'b'])).toBe(
+      'synced',
+    );
+    // A local replay of an unsent add has revision 0.
+    expect(addOutcome(snapshot({ items: [confirmed('a', 0)] }), ['a'])).toBe('missing');
   });
 
-  it('does not say synced after the server rejected the batch and a later poll worked', async () => {
-    // The engine drops a batch the server answers with a 4xx, and the next poll still
-    // succeeds with an empty queue. An empty queue alone would read as "synced".
+  it('is not fooled by an older item with the same name', () => {
+    // A recipe re-adds "eggs" when the only "eggs" is checked off. If the new one is
+    // rejected, the old one must not count.
+    const oldEggs = { ...item('eggs', true), id: 'old', revision: 2 };
+    expect(addOutcome(snapshot({ items: [oldEggs] }), ['new'])).toBe('missing');
+  });
+
+  it('stays synced once confirmed, even if the other phone deletes the item', () => {
+    expect(addOutcome(snapshot({ items: [] }), ['a'], true)).toBe('synced');
+  });
+});
+
+describe('a batch the server rejects', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function stubBrowser(mutationStatus: number): void {
     const store = new Map<string, string>();
     vi.stubGlobal('localStorage', {
       getItem: (k: string) => store.get(k) ?? null,
@@ -153,25 +171,33 @@ describe('saying the added items are synced', () => {
       removeEventListener() {},
     });
     vi.stubGlobal('window', { addEventListener() {}, removeEventListener() {} });
+    // The other phone's old, checked-off "eggs" is already on the list.
+    const oldEggs = { ...item('eggs', true), id: 'old', revision: 2 };
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) =>
         url.startsWith('/api/mutations')
-          ? new Response(JSON.stringify({ error: 'bad' }), { status: 400 })
-          : new Response(JSON.stringify({ revision: 1, items: [], resync: false }), {
+          ? new Response(JSON.stringify({ error: 'bad' }), { status: mutationStatus })
+          : new Response(JSON.stringify({ revision: 2, items: [oldEggs], resync: false }), {
               status: 200,
             }),
       ),
     );
+  }
+
+  it('is not called synced after a later poll works', async () => {
+    // The engine drops a batch the server answers with a 4xx, and the next poll still
+    // succeeds with an empty queue -- and finds the old "eggs" by name.
+    stubBrowser(400);
     const engine = new SyncEngine('token');
-    engine.addItem('eggs');
+    const id = engine.addItem('eggs')!;
     await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('offline'));
     engine.start(); // a later sync, as the timer or a focus event would run
     await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('synced'));
     engine.stop();
     expect(engine.getSnapshot().pendingCount).toBe(0);
-    expect(addOutcome(engine.getSnapshot(), ['eggs'])).toBe('missing');
-    vi.unstubAllGlobals();
+    expect(engine.getSnapshot().items.map((i) => i.name)).toEqual(['eggs']);
+    expect(addOutcome(engine.getSnapshot(), [id])).toBe('missing');
   });
 });
 
@@ -179,7 +205,7 @@ describe('the panel', () => {
   const request = { items: ['rolled oats', 'chia seeds'], from: 'Overnight oats' };
   const render = (snap: SyncSnapshot) =>
     renderToStaticMarkup(
-      createElement(AddFromLink, { request, snapshot: snap, onAdd() {}, onClose() {} }),
+      createElement(AddFromLink, { request, snapshot: snap, onAdd: () => [], onClose() {} }),
     );
 
   it('waits, with Add disabled, before the first sync', () => {

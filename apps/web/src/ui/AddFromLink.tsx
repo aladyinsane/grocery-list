@@ -7,8 +7,8 @@
  * guessing would break principle 2.
  */
 
-import { useState } from 'react';
-import { notOnList, planAdd, type AddRequest } from '../addFromLink.js';
+import { useRef, useState } from 'react';
+import { allConfirmed, planAdd, type AddRequest } from '../addFromLink.js';
 import type { SyncSnapshot } from '../sync/index.js';
 
 export type ListCheck = 'checking' | 'checked' | 'unchecked';
@@ -31,14 +31,23 @@ export function listCheck(snapshot: SyncSnapshot): ListCheck {
 export type AddOutcome = 'sending' | 'offline' | 'synced' | 'missing';
 
 /**
- * What to say after Add. "Synced" needs the queue sent *and* every added item on the
- * list as the server returned it. The second half matters: the engine drops a batch the
- * server rejects (a 4xx), and the next poll still succeeds with an empty queue.
+ * What to say after Add. "Synced" needs every item this Add created to be confirmed by
+ * the server, by id. An empty queue isn't proof (the engine drops a batch the server
+ * rejects, and the next poll still succeeds), and neither is a name match (it could be
+ * an older, checked-off item of the same name).
+ *
+ * `wasSynced` latches it: once confirmed, the other phone checking off, renaming or
+ * deleting an item doesn't turn "Synced" into a claim that it never arrived.
  */
-export function addOutcome(snapshot: SyncSnapshot, added: readonly string[]): AddOutcome {
+export function addOutcome(
+  snapshot: SyncSnapshot,
+  ids: readonly string[],
+  wasSynced = false,
+): AddOutcome {
+  if (wasSynced || allConfirmed(ids, snapshot.items)) return 'synced';
   if (snapshot.status === 'offline') return 'offline';
   if (snapshot.pendingCount > 0) return 'sending';
-  return notOnList(added, snapshot.items).length === 0 ? 'synced' : 'missing';
+  return 'missing';
 }
 
 const items = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`;
@@ -62,22 +71,26 @@ interface Props {
   snapshot: SyncSnapshot;
   /** The live snapshot, read again at the tap (ADR-0010: recomputed at the tap). */
   getSnapshot?: () => SyncSnapshot;
-  onAdd: (names: string[]) => void;
+  /** Adds the names and returns the new items' ids. */
+  onAdd: (names: string[]) => string[];
   onClose: () => void;
 }
 
 export function AddFromLink({ request, snapshot, getSnapshot, onAdd, onClose }: Props) {
   // Frozen at the tap: once they're added, the live list would call them "already listed".
   const [added, setAdded] = useState<string[] | null>(null);
+  const synced = useRef(false);
 
   if (added !== null) {
+    const outcome = addOutcome(snapshot, added, synced.current);
+    synced.current = outcome === 'synced';
     return (
       <div className="install linkadd" role="status">
-        <p className="install__lead">{OUTCOME_LEAD[addOutcome(snapshot, added)](added.length)}</p>
+        <p className="install__lead">{OUTCOME_LEAD[outcome](added.length)}</p>
         <p className="install__note">
           {/* Opened from a link, this is often a Safari tab, whose queue only drains
               while that tab is open. So say plainly when closing it would strand them. */}
-          {OUTCOME_TEXT[addOutcome(snapshot, added)]}
+          {OUTCOME_TEXT[outcome]}
         </p>
         <button className="install__dismiss" type="button" onClick={onClose}>
           Done
@@ -124,8 +137,7 @@ export function AddFromLink({ request, snapshot, getSnapshot, onAdd, onClose }: 
               if (listCheck(now) !== 'checked') return;
               const fresh = planAdd(request.items, now.items).toAdd;
               if (fresh.length === 0) return;
-              onAdd(fresh);
-              setAdded(fresh);
+              setAdded(onAdd(fresh));
             }}
           >
             {check === 'checked' && plan.toAdd.length === 0

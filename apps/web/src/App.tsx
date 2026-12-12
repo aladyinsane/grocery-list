@@ -103,9 +103,9 @@ function List({ token }: { token: string }) {
           request={linkRequest}
           snapshot={snapshot}
           getSnapshot={engine.getSnapshot}
-          onAdd={(names) => {
-            for (const name of names) engine.addItem(name);
-          }}
+          onAdd={(names) =>
+            names.map((name) => engine.addItem(name)).filter((id): id is string => id !== null)
+          }
           onClose={() => setLinkRequest(null)}
         />
       )}
