@@ -102,8 +102,8 @@ https://groceries.laurenchaplinski.com/h/<token>#add=rolled+oats&add=chia+seeds&
    name that normalizes to nothing matches only the exact same text.
 5. **Add** calls the existing `addItem` for each remaining item, so each gets its own id
    and category on the device, exactly as if typed (ADR-0005, ADR-0008). The panel then
-   says "Adding N items" (N counted at the tap, before the list updates) and, until the
-   queue is empty, to keep the page open. It says "Added N items… Synced" only when the server has
+   says "Adding N items" (N counted at the tap, before the list updates) and to keep the
+   page open until they're confirmed. It says "Added N items… Synced" only when the server has
    confirmed every item this Add created, checked by id: `addItem` returns the new id,
    and an item the server has written carries a revision above 0. Neither an empty queue
    (the engine drops a batch the server rejects, and the next poll still succeeds) nor a
