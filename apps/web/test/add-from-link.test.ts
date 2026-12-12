@@ -16,7 +16,7 @@ import {
   parseAddFragment,
   planAdd,
 } from '../src/addFromLink.js';
-import { AddFromLink, listCheck } from '../src/ui/AddFromLink.js';
+import { AddFromLink, addedSynced, listCheck } from '../src/ui/AddFromLink.js';
 import type { SyncSnapshot } from '../src/sync/index.js';
 
 function item(name: string, checked = false): Item {
@@ -120,8 +120,18 @@ describe('whether the list can be trusted', () => {
     expect(listCheck(snapshot({ lastSyncedAt: null, status: 'offline' }))).toBe('unchecked');
   });
 
-  it('stays checked after a later drop in signal', () => {
-    expect(listCheck(snapshot({ lastSyncedAt: 5, status: 'offline' }))).toBe('checked');
+  it('offers no Add while offline, even after an earlier sync', () => {
+    expect(listCheck(snapshot({ lastSyncedAt: 5, status: 'offline' }))).toBe('unchecked');
+  });
+});
+
+describe('saying the added items are synced', () => {
+  it('needs an empty queue from a successful sync after the tap', () => {
+    expect(addedSynced(snapshot({ lastSyncedAt: 20 }), 10)).toBe(true);
+    expect(addedSynced(snapshot({ lastSyncedAt: 20, pendingCount: 1 }), 10)).toBe(false);
+    // A queue the server rejected is emptied without a successful sync.
+    expect(addedSynced(snapshot({ lastSyncedAt: 5 }), 10)).toBe(false);
+    expect(addedSynced(snapshot({ lastSyncedAt: 20, status: 'offline' }), 10)).toBe(false);
   });
 });
 
@@ -152,7 +162,7 @@ describe('the panel', () => {
     // A Safari tab's queue may never be sent, so we don't queue into it (ADR-0010).
     const html = render(snapshot({ status: 'offline', lastSyncedAt: null }));
     expect(html).toContain('Can’t reach the list yet');
-    expect(html).toMatch(/<button[^>]*disabled[^>]*>Add 2</);
+    expect(html).not.toContain('Add 2');
   });
 
   it('has nothing to add when all are already listed', () => {

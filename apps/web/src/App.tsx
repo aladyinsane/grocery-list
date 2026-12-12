@@ -24,6 +24,9 @@ function List({ token }: { token: string }) {
   const [linkRequest, setLinkRequest] = useState<AddRequest | null>(() =>
     parseAddFragment(window.location.hash),
   );
+  // Bumped per link, so the same link twice still gets a fresh panel, not the last
+  // one's "Added" state claiming items that weren't added this time.
+  const [linkCount, setLinkCount] = useState(0);
   useEffect(() => {
     const forget = () => {
       if (window.location.hash) window.history.replaceState(null, '', window.location.pathname);
@@ -34,7 +37,10 @@ function List({ token }: { token: string }) {
     const onHashChange = () => {
       const request = parseAddFragment(window.location.hash);
       forget();
-      if (request) setLinkRequest(request);
+      if (request) {
+        setLinkRequest(request);
+        setLinkCount((n) => n + 1);
+      }
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
@@ -93,10 +99,10 @@ function List({ token }: { token: string }) {
 
       {linkRequest && (
         <AddFromLink
-          // A new link gets a fresh panel, not the previous one's "Added" state.
-          key={JSON.stringify(linkRequest)}
+          key={linkCount}
           request={linkRequest}
           snapshot={snapshot}
+          getSnapshot={engine.getSnapshot}
           onAdd={(names) => {
             for (const name of names) engine.addItem(name);
           }}
