@@ -8,7 +8,7 @@
  */
 
 import { useState } from 'react';
-import { planAdd, type AddRequest } from '../addFromLink.js';
+import { notOnList, planAdd, type AddRequest } from '../addFromLink.js';
 import type { SyncSnapshot } from '../sync/index.js';
 
 export type ListCheck = 'checking' | 'checked' | 'unchecked';
@@ -28,18 +28,34 @@ export function listCheck(snapshot: SyncSnapshot): ListCheck {
   return snapshot.lastSyncedAt !== null ? 'checked' : 'checking';
 }
 
+export type AddOutcome = 'sending' | 'offline' | 'synced' | 'missing';
+
 /**
- * "Synced" only when the queue drained by a successful sync after the tap. An empty
- * queue alone isn't proof: the engine drops a queue the server rejected with a 4xx.
+ * What to say after Add. "Synced" needs the queue sent *and* every added item on the
+ * list as the server returned it. The second half matters: the engine drops a batch the
+ * server rejects (a 4xx), and the next poll still succeeds with an empty queue.
  */
-export function addedSynced(snapshot: SyncSnapshot, tappedAt: number): boolean {
-  return (
-    snapshot.pendingCount === 0 &&
-    snapshot.status !== 'offline' &&
-    snapshot.lastSyncedAt !== null &&
-    snapshot.lastSyncedAt >= tappedAt
-  );
+export function addOutcome(snapshot: SyncSnapshot, added: readonly string[]): AddOutcome {
+  if (snapshot.status === 'offline') return 'offline';
+  if (snapshot.pendingCount > 0) return 'sending';
+  return notOnList(added, snapshot.items).length === 0 ? 'synced' : 'missing';
 }
+
+const items = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`;
+
+const OUTCOME_LEAD: Record<AddOutcome, (n: number) => string> = {
+  sending: (n) => `Adding ${items(n)}`,
+  offline: (n) => `Adding ${items(n)}`,
+  synced: (n) => `Added ${items(n)}`,
+  missing: () => 'Not all added',
+};
+
+const OUTCOME_TEXT: Record<AddOutcome, string> = {
+  sending: 'Sending to the list. Keep this open a moment.',
+  offline: 'No signal yet. Keep this page open until it says synced.',
+  synced: 'Synced. They’re on the list.',
+  missing: 'Some didn’t reach the list. Open the link again to try again.',
+};
 
 interface Props {
   request: AddRequest;
@@ -52,22 +68,16 @@ interface Props {
 
 export function AddFromLink({ request, snapshot, getSnapshot, onAdd, onClose }: Props) {
   // Frozen at the tap: once they're added, the live list would call them "already listed".
-  const [added, setAdded] = useState<{ count: number; at: number } | null>(null);
+  const [added, setAdded] = useState<string[] | null>(null);
 
   if (added !== null) {
     return (
       <div className="install linkadd" role="status">
-        <p className="install__lead">
-          Added {added.count} {added.count === 1 ? 'item' : 'items'}
-        </p>
+        <p className="install__lead">{OUTCOME_LEAD[addOutcome(snapshot, added)](added.length)}</p>
         <p className="install__note">
           {/* Opened from a link, this is often a Safari tab, whose queue only drains
               while that tab is open. So say plainly when closing it would strand them. */}
-          {addedSynced(snapshot, added.at)
-            ? 'Synced. They’re on the list.'
-            : snapshot.status === 'offline'
-              ? 'No signal yet. Keep this page open until it says synced.'
-              : 'Sending to the list. Keep this open a moment.'}
+          {OUTCOME_TEXT[addOutcome(snapshot, added)]}
         </p>
         <button className="install__dismiss" type="button" onClick={onClose}>
           Done
@@ -115,7 +125,7 @@ export function AddFromLink({ request, snapshot, getSnapshot, onAdd, onClose }: 
               const fresh = planAdd(request.items, now.items).toAdd;
               if (fresh.length === 0) return;
               onAdd(fresh);
-              setAdded({ count: fresh.length, at: Date.now() });
+              setAdded(fresh);
             }}
           >
             {check === 'checked' && plan.toAdd.length === 0

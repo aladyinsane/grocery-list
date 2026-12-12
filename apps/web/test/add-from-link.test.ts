@@ -6,7 +6,7 @@
  * has synced (principle 2).
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Item } from '@grocery/shared';
@@ -16,7 +16,8 @@ import {
   parseAddFragment,
   planAdd,
 } from '../src/addFromLink.js';
-import { AddFromLink, addedSynced, listCheck } from '../src/ui/AddFromLink.js';
+import { AddFromLink, addOutcome, listCheck } from '../src/ui/AddFromLink.js';
+import { SyncEngine } from '../src/sync/engine.js';
 import type { SyncSnapshot } from '../src/sync/index.js';
 
 function item(name: string, checked = false): Item {
@@ -126,12 +127,51 @@ describe('whether the list can be trusted', () => {
 });
 
 describe('saying the added items are synced', () => {
-  it('needs an empty queue from a successful sync after the tap', () => {
-    expect(addedSynced(snapshot({ lastSyncedAt: 20 }), 10)).toBe(true);
-    expect(addedSynced(snapshot({ lastSyncedAt: 20, pendingCount: 1 }), 10)).toBe(false);
-    // A queue the server rejected is emptied without a successful sync.
-    expect(addedSynced(snapshot({ lastSyncedAt: 5 }), 10)).toBe(false);
-    expect(addedSynced(snapshot({ lastSyncedAt: 20, status: 'offline' }), 10)).toBe(false);
+  it('waits while offline or while the queue has items', () => {
+    expect(addOutcome(snapshot({ status: 'offline' }), ['eggs'])).toBe('offline');
+    expect(addOutcome(snapshot({ pendingCount: 1 }), ['eggs'])).toBe('sending');
+  });
+
+  it('says synced only when every added item is on the list', () => {
+    expect(addOutcome(snapshot({ items: [item('eggs', true)] }), ['eggs'])).toBe('synced');
+    expect(addOutcome(snapshot({ items: [] }), ['eggs'])).toBe('missing');
+  });
+
+  it('does not say synced after the server rejected the batch and a later poll worked', async () => {
+    // The engine drops a batch the server answers with a 4xx, and the next poll still
+    // succeeds with an empty queue. An empty queue alone would read as "synced".
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    });
+    vi.stubGlobal('navigator', { onLine: true });
+    vi.stubGlobal('document', {
+      visibilityState: 'hidden',
+      addEventListener() {},
+      removeEventListener() {},
+    });
+    vi.stubGlobal('window', { addEventListener() {}, removeEventListener() {} });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.startsWith('/api/mutations')
+          ? new Response(JSON.stringify({ error: 'bad' }), { status: 400 })
+          : new Response(JSON.stringify({ revision: 1, items: [], resync: false }), {
+              status: 200,
+            }),
+      ),
+    );
+    const engine = new SyncEngine('token');
+    engine.addItem('eggs');
+    await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('offline'));
+    engine.start(); // a later sync, as the timer or a focus event would run
+    await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('synced'));
+    engine.stop();
+    expect(engine.getSnapshot().pendingCount).toBe(0);
+    expect(addOutcome(engine.getSnapshot(), ['eggs'])).toBe('missing');
+    vi.unstubAllGlobals();
   });
 });
 

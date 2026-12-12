@@ -79,3 +79,14 @@ export function planAdd(requested: readonly string[], listed: readonly Item[]): 
   }
   return plan;
 }
+
+/**
+ * Names with no item on the list at all, checked or not.
+ *
+ * After an Add this is the proof that matters: an empty queue alone isn't, because the
+ * engine drops a batch the server rejected, and a later poll still succeeds.
+ */
+export function notOnList(names: readonly string[], listed: readonly Item[]): string[] {
+  const all = new Set(listed.map((item) => matchKey(item.name)));
+  return names.filter((name) => !all.has(matchKey(name)));
+}
