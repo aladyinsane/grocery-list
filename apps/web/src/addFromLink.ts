@@ -85,7 +85,8 @@ export function planAdd(requested: readonly string[], listed: readonly Item[]): 
  *
  * By id, not by name: a recipe re-adds an item whose only match is checked off, so a
  * name match could be the old item while the new one was rejected. An item the server
- * has written carries its revision (> 0); a local replay of an unsent add has 0.
+ * has written carries its revision (> 0); a local replay of an unsent add has 0. An
+ * empty list is never "confirmed", so an Add of nothing can't read as synced.
  */
 export function allConfirmed(ids: readonly string[], listed: readonly Item[]): boolean {
   const confirmed = new Set(listed.filter((item) => item.revision > 0).map((item) => item.id));
