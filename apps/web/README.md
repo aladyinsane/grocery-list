@@ -7,7 +7,8 @@ src/sync/merge.ts    pure merge logic -- no network, no storage, no React
 src/sync/engine.ts   the poll loop, the durable queue, status, categorizing on add
 src/sync/storage.ts  localStorage persistence and the token in the URL
 src/sync/client.ts   the two API calls
-src/ui/              ItemList, AddBar, SyncStatus, InstallHelp, Landing
+src/addFromLink.ts   reading items from a link's fragment, and which are already listed
+src/ui/              ItemList, AddBar, SyncStatus, InstallHelp, Landing, AddFromLink
 ```
 
 ## How the client models sync
@@ -36,6 +37,14 @@ and an offline add has to be categorized with no network. The rules themselves a
 
 Grouping is unconditional. A short list is mostly headings, which is a real cost, but a
 list that sometimes groups and sometimes doesn't is a concept to learn.
+
+## Items from a link
+
+Another page can add items by linking to the list with them in the fragment:
+`/h/<token>#add=rolled+oats&add=chia+seeds&from=Overnight+oats`, built with
+`URLSearchParams` (ADR-0010). The app clears the fragment at once and shows "Add these to
+the list?". Add works only after this visit has synced, so nothing is queued in a browser
+tab that may never open again, and items already on the list and unchecked are skipped.
 
 ## Icons
 

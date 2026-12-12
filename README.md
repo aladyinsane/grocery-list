@@ -33,6 +33,7 @@ duplicated.
 | The working list: Worker + D1 + PWA + sync | shipped |
 | Custom domain ([ADR-0006](docs/adr/0006-serve-from-a-custom-domain.md)) | shipped |
 | Automatic categorization into aisles ([ADR-0008](docs/adr/0008-automatic-item-categorization.md)) | shipped |
+| Adding items from a link ([ADR-0010](docs/adr/0010-add-items-from-a-link.md)) | built, awaiting review |
 | Siri, via an Apple Shortcut (ADR-0007) | not yet decided |
 
 `docs/ROADMAP.md` has everything after that, including what we've deliberately declined.

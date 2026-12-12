@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { parseAddFragment, type AddRequest } from './addFromLink.js';
 import { SyncEngine, tokenFromLocation } from './sync/index.js';
+import { AddFromLink } from './ui/AddFromLink.js';
 import { AddBar } from './ui/AddBar.js';
 import { InstallHelp, shouldPromptInstall } from './ui/InstallHelp.js';
 import { ItemList } from './ui/ItemList.js';
@@ -16,6 +18,27 @@ function List({ token }: { token: string }) {
   const engine = useMemo(() => new SyncEngine(token), [token]);
   const snapshot = useSyncExternalStore(engine.subscribe, engine.getSnapshot);
   const [showHelp, setShowHelp] = useState(false);
+  // Items handed to us in a link (ADR-0010). Read once, then dropped from the URL at
+  // once: a reload, a restored tab, or Add to Home Screen from this tab must not capture
+  // them. The path keeps the token, which is all tokenFromLocation reads.
+  const [linkRequest, setLinkRequest] = useState<AddRequest | null>(() =>
+    parseAddFragment(window.location.hash),
+  );
+  useEffect(() => {
+    const forget = () => {
+      if (window.location.hash) window.history.replaceState(null, '', window.location.pathname);
+    };
+    forget();
+    // A link into a tab that already has the list open changes only the fragment, with no
+    // reload, so pick it up here too.
+    const onHashChange = () => {
+      const request = parseAddFragment(window.location.hash);
+      forget();
+      if (request) setLinkRequest(request);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
   const [dismissedBanner, setDismissedBanner] = useState(
     () => localStorage.getItem('grocery-list:install-dismissed') === '1',
   );
@@ -37,7 +60,9 @@ function List({ token }: { token: string }) {
     return () => clearInterval(id);
   }, []);
 
-  const showBanner = !dismissedBanner && shouldPromptInstall();
+  // One panel at a time. A link usually opens a fresh Safari tab, where the install banner
+  // would tell someone who already installed to install again.
+  const showBanner = !linkRequest && !dismissedBanner && shouldPromptInstall();
   const checkedCount = snapshot.items.filter((item) => item.checked).length;
 
   return (
@@ -65,6 +90,19 @@ function List({ token }: { token: string }) {
         />
       )}
       {showHelp && <InstallHelp />}
+
+      {linkRequest && (
+        <AddFromLink
+          // A new link gets a fresh panel, not the previous one's "Added" state.
+          key={JSON.stringify(linkRequest)}
+          request={linkRequest}
+          snapshot={snapshot}
+          onAdd={(names) => {
+            for (const name of names) engine.addItem(name);
+          }}
+          onClose={() => setLinkRequest(null)}
+        />
+      )}
 
       <AddBar onAdd={(name) => engine.addItem(name)} />
 
