@@ -103,15 +103,19 @@ https://groceries.laurenchaplinski.com/h/<token>#add=rolled+oats&add=chia+seeds&
 5. **Add** calls the existing `addItem` for each remaining item, so each gets its own id
    and category on the device, exactly as if typed (ADR-0005, ADR-0008). The panel then
    says "Adding N items" (N counted at the tap, before the list updates) and, until the
-   queue is empty, to keep the page open. It says "Added N items… Synced" only when the queue is empty,
-   the app is online, and every added item is on the list as the server returned it. An
-   empty queue alone isn't proof: the engine drops a batch the server rejects, and the
-   next poll still succeeds. If an item is missing then, the panel says some didn't reach
-   the list and to open the link again.
+   queue is empty, to keep the page open. It says "Added N items… Synced" only when the server has
+   confirmed every item this Add created, checked by id: `addItem` returns the new id,
+   and an item the server has written carries a revision above 0. Neither an empty queue
+   (the engine drops a batch the server rejects, and the next poll still succeeds) nor a
+   name match (it could be an older, checked-off item of the same name) is proof. Once
+   confirmed it stays "Synced", even if the other phone then checks off or deletes an
+   item. If the queue is empty, the app is online, and an item isn't confirmed, the panel
+   says some didn't reach the list and to open the link again.
 6. If all the items are already listed, there is nothing to add, and the panel says so.
 7. A second link while the panel is open (even the same link) gets a fresh panel.
 
-No server change. No new API route, no new mutation, no new table.
+No server change. No new API route, no new mutation, no new table. The one change
+outside the panel: `addItem` returns the id it created.
 
 ## Consequences
 
