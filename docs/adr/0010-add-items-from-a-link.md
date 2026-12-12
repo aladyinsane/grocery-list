@@ -102,12 +102,14 @@ https://groceries.laurenchaplinski.com/h/<token>#add=rolled+oats&add=chia+seeds&
    name that normalizes to nothing matches only the exact same text.
 5. **Add** calls the existing `addItem` for each remaining item, so each gets its own id
    and category on the device, exactly as if typed (ADR-0005, ADR-0008). The panel then
-   says "Added N items" (N counted at the tap, before the list updates) and, until the
-   queue is empty, to keep the page open. It says "Synced" only after a successful sync
-   that started after the tap has emptied the queue: an empty queue alone isn't proof,
-   because the engine drops a queue the server rejects.
-7. A second link while the panel is open (even the same link) gets a fresh panel.
+   says "Adding N items" (N counted at the tap, before the list updates) and, until the
+   queue is empty, to keep the page open. It says "Added N items… Synced" only when the queue is empty,
+   the app is online, and every added item is on the list as the server returned it. An
+   empty queue alone isn't proof: the engine drops a batch the server rejects, and the
+   next poll still succeeds. If an item is missing then, the panel says some didn't reach
+   the list and to open the link again.
 6. If all the items are already listed, there is nothing to add, and the panel says so.
+7. A second link while the panel is open (even the same link) gets a fresh panel.
 
 No server change. No new API route, no new mutation, no new table.
 
