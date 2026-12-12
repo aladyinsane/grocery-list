@@ -87,12 +87,13 @@ https://groceries.laurenchaplinski.com/h/<token>#add=rolled+oats&add=chia+seeds&
    Add is disabled. A cached list from an earlier visit isn't trusted for this. In the
    engine's terms: synced means `lastSyncedAt` is set (it lives in memory only, starts
    empty each visit, and is set only by a successful sync).
-3. **If a sync fails before that** (the engine reports offline while `lastSyncedAt` is
+3. **If a sync fails** (the engine reports offline while `lastSyncedAt` is
    still empty: no signal, or the household no longer exists), the panel says it can't
    reach the list yet and that it will be ready when there's signal. **It offers no Add.**
    An item queued in a Safari tab with no signal is an item that may never reach the
-   other phone. The engine keeps polling, so when a later sync succeeds the panel moves
-   on to step 4 by itself. There is no extra timeout: a stalled request shows "Checking"
+   other phone. The same holds if signal drops later while the panel is open: whenever
+   the engine reports offline, there is no Add. The engine keeps polling, so when a later
+   sync succeeds the panel moves on to step 4 by itself. There is no extra timeout: a stalled request shows "Checking"
    until the browser gives up on it.
 4. Once synced, items already on the list and not checked off are marked "already on the
    list" and not added. A checked-off item doesn't count: it was bought. Matching uses
@@ -101,8 +102,11 @@ https://groceries.laurenchaplinski.com/h/<token>#add=rolled+oats&add=chia+seeds&
    name that normalizes to nothing matches only the exact same text.
 5. **Add** calls the existing `addItem` for each remaining item, so each gets its own id
    and category on the device, exactly as if typed (ADR-0005, ADR-0008). The panel then
-   says "Added N items" (N counted at the tap, before the list updates) and, until the queue is empty, to keep the page open; it says
-   "Synced" when they've reached the server.
+   says "Added N items" (N counted at the tap, before the list updates) and, until the
+   queue is empty, to keep the page open. It says "Synced" only after a successful sync
+   that started after the tap has emptied the queue: an empty queue alone isn't proof,
+   because the engine drops a queue the server rejects.
+7. A second link while the panel is open (even the same link) gets a fresh panel.
 6. If all the items are already listed, there is nothing to add, and the panel says so.
 
 No server change. No new API route, no new mutation, no new table.
