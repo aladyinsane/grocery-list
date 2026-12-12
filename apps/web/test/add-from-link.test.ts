@@ -16,7 +16,7 @@ import {
   parseAddFragment,
   planAdd,
 } from '../src/addFromLink.js';
-import { AddFromLink, addOutcome, listCheck } from '../src/ui/AddFromLink.js';
+import { AddFromLink, addOutcome, listCheck, nextOutcome } from '../src/ui/AddFromLink.js';
 import { SyncEngine } from '../src/sync/engine.js';
 import type { SyncSnapshot } from '../src/sync/index.js';
 
@@ -150,7 +150,21 @@ describe('saying the added items are synced', () => {
   });
 
   it('stays synced once confirmed, even if the other phone deletes the item', () => {
-    expect(addOutcome(snapshot({ items: [] }), ['a'], true)).toBe('synced');
+    // Step through the snapshots the panel would see, carrying the outcome forward.
+    const seen = [
+      snapshot({ pendingCount: 1, items: [confirmed('a', 0)] }),
+      snapshot({ items: [confirmed('a')] }),
+      snapshot({ items: [] }), // the other phone deleted it
+    ];
+    let outcome: ReturnType<typeof nextOutcome> | null = null;
+    const steps = seen.map((snap) => (outcome = nextOutcome(outcome, snap, ['a'])));
+    expect(steps).toEqual(['sending', 'synced', 'synced']);
+    // Without carrying it forward, the last step would wrongly say it never arrived.
+    expect(nextOutcome(null, seen[2]!, ['a'])).toBe('missing');
+  });
+
+  it('never says synced for an empty Add', () => {
+    expect(addOutcome(snapshot({}), [])).toBe('missing');
   });
 });
 

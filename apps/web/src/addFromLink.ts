@@ -89,5 +89,5 @@ export function planAdd(requested: readonly string[], listed: readonly Item[]): 
  */
 export function allConfirmed(ids: readonly string[], listed: readonly Item[]): boolean {
   const confirmed = new Set(listed.filter((item) => item.revision > 0).map((item) => item.id));
-  return ids.every((id) => confirmed.has(id));
+  return ids.length > 0 && ids.every((id) => confirmed.has(id));
 }

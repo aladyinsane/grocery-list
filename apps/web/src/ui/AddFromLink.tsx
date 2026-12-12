@@ -50,6 +50,15 @@ export function addOutcome(
   return 'missing';
 }
 
+/** The latch as a pure step, so it can be tested without rendering. */
+export function nextOutcome(
+  previous: AddOutcome | null,
+  snapshot: SyncSnapshot,
+  ids: readonly string[],
+): AddOutcome {
+  return addOutcome(snapshot, ids, previous === 'synced');
+}
+
 const items = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`;
 
 const OUTCOME_LEAD: Record<AddOutcome, (n: number) => string> = {
@@ -82,7 +91,7 @@ export function AddFromLink({ request, snapshot, getSnapshot, onAdd, onClose }: 
   const synced = useRef(false);
 
   if (added !== null) {
-    const outcome = addOutcome(snapshot, added, synced.current);
+    const outcome = nextOutcome(synced.current ? 'synced' : null, snapshot, added);
     synced.current = outcome === 'synced';
     return (
       <div className="install linkadd" role="status">
