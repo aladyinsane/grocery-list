@@ -6,38 +6,36 @@
 ## Context
 
 We have a second app, a weekly page with toddler recipes on it. Each recipe needs a few
-things from the shop, and today they get typed into this list by hand, one at a time, from
+things from the store, and today they get typed into this list by hand, one at a time, from
 a page that already knows exactly what they are. The ask is a button on each recipe: "Add
 all to grocery list."
 
 The obvious build is for that page to call our API. It can't. The page is a claude.ai
 artifact, and claude.ai's content security policy blocks a page from making requests to
 any other host. Even if it didn't, our API deliberately has no CORS (ADR-0003: one origin,
-no CORS), and the page would need to hold the household token and send it from someone
-else's origin.
-
-What an artifact page *can* do is link somewhere. So whatever we build, the other page's
-side of it is a plain link, and this app has to do the work when the link is opened.
+no CORS). What an artifact page *can* do is open a plain link.
 
 The constraints that shape it:
 
-- **[Principle 1](../PRINCIPLES.md), sync reliability.** Items added this way must go
-  through the same queue and the same mutations as a typed item. No second write path.
+- **[Principle 1](../PRINCIPLES.md), sync reliability.** An item added must reach both
+  phones. Whatever adds it has to go through the same queue and mutations as a typed item.
 - **[Principle 2](../PRINCIPLES.md), never lie about state.** "Skip what's already on the
-  list" is only true if we know what's on the list. On a phone opening the list in a fresh
-  browser, we don't, until the first sync finishes.
+  list" is only true if we know what's on the list.
 - **[Principle 3](../PRINCIPLES.md), nothing to learn.** One more tap is fine. A setting,
-  a code, or a second link to install is not.
-- **The token is already in the URL** (ADR-0004), so the link has to carry it anyway.
-  Whatever else rides in the link must not leak to the server's logs or to a referrer.
-- **On iPhone, a link opens Safari, not the home-screen app.** iOS doesn't route links
-  into an installed web app. Safari keeps its own storage, so the list opens there with no
-  cache on the first visit.
+  a code, or a second thing to install is not.
+- **The token is in the URL** (ADR-0004), so any link that opens the list carries it.
+  ADR-0004 also requires that the token never reaches server logs or a third party.
+- **On iPhone, a link opens Safari (or an app's in-app browser), not the home-screen
+  app.** iOS doesn't route links into an installed web app. Each of those keeps its own
+  storage, separate from the home-screen app's. A Safari tab opened from a link usually
+  has no cache, and its queue of unsent changes only drains while that tab, or another
+  visit to the list in the same browser, is open with signal. Safari may also clear a
+  site's storage after a few weeks unused.
 
 ## Decision
 
 We will accept a list of items in the **URL fragment** of the household link, and show a
-**confirm screen** before adding anything.
+**confirm screen** that adds them only once this visit has reached the server.
 
 ### The link
 
@@ -45,33 +43,52 @@ We will accept a list of items in the **URL fragment** of the household link, an
 https://groceries.laurenchaplinski.com/h/<token>#add=rolled+oats&add=chia+seeds&from=Overnight+oats
 ```
 
-- The fragment is parsed with `URLSearchParams`. Each `add` is one item, in order.
-  `from` is optional and only labels the confirm screen ("From: Overnight oats").
+- The fragment is parsed with `URLSearchParams`, and the sender should build it the same
+  way, so `&`, `#` and `+` in a name survive. Each `add` is one item, in order. `from` is
+  optional and only labels the confirm screen ("From: Overnight oats"). Both are shown as
+  plain text, never as HTML.
 - **Fragment, not query string.** A browser never sends the fragment to the server, so
-  items don't reach request logs, and `Referrer-Policy: no-referrer` (already set) covers
-  the rest. ADR-0004 refused tokens in query strings for the same reason.
-- Limits: at most 30 items, each trimmed and at most 100 characters; empty names and repeats
-  (same `normalize` result) are dropped. A link over the limits is cut down, not refused,
-  and the confirm screen shows what it will actually add.
+  items stay out of request logs, which keeps to ADR-0004's "never in server logs"; the
+  `Referrer-Policy: no-referrer` it requires is already set.
+- Limits: at most 30 items; each is trimmed and cut to 100 characters (the server allows
+  200, so a link can never make a request the server rejects). An item empty after
+  trimming is dropped. A repeat is dropped when its `normalize` result (from
+  `packages/shared`, the matching categorization uses) is non-empty and equal to an
+  earlier one's; a name that normalizes to nothing ("豆腐") is only a repeat of the exact
+  same text. Extra items past 30 are dropped, and the confirm screen shows exactly what
+  it will add.
+
+### When the page opens
+
+1. The app reads the fragment once, keeps the items in memory, and **immediately**
+   replaces the URL with `location.pathname` using `history.replaceState`. The path keeps
+   the token, which is what the app reads (`tokenFromLocation`). Clearing it at once
+   means a reload, a restored tab, or an Add to Home Screen from this tab can't capture
+   the items.
+2. While the panel is showing, the "Put this on your home screen" banner is not shown.
+   It would be showing to someone who has usually installed already, from another
+   browser.
 
 ### The confirm screen
 
-1. The app opens the list as usual and shows a panel above it: **"Add these to the list?"**
-   with each item, and **Add** and **Cancel** buttons.
-2. Items already on the list and not checked off are shown as "already on the list" and
-   are not added. The check compares names with `normalize` from `packages/shared`, the
-   same matching categorization uses, against the list including unsent local changes.
-3. **The check waits for the first sync of this visit.** Until then the panel says
-   "Checking your list…" and Add is disabled. If the sync fails (no signal), the panel says
-   it couldn't check the list, and Add adds everything; the status line already says
-   "Offline". It never claims an item is or isn't on the list from a cache it hasn't
-   confirmed.
-4. **Add** calls the existing `addItem` for each item, so every one gets its own id and
-   category on the device, exactly as if typed (ADR-0005, ADR-0008). The panel then reads
-   "Added 4 items" until they're synced, so nobody closes Safari with them still queued
-   without being told.
-5. Opening the panel (Add or Cancel) removes the fragment with `history.replaceState`, so
-   a reload or a restored tab doesn't offer the same items again.
+1. A panel above the list: **"Add these to the list?"**, the items, and **Add** and
+   **Cancel**.
+2. **Until this visit's first sync succeeds**, the panel says "Checking your list…" and
+   Add is disabled. A cached list from an earlier visit isn't trusted for this.
+3. **If that sync fails** (no signal, or the household no longer exists), the panel says
+   it can't reach the list and to open the link again with signal. **It offers no Add.**
+   An item queued in a Safari tab with no signal is an item that may never reach the
+   other phone.
+4. Once synced, items already on the list and not checked off are marked "already on the
+   list" and not added. A checked-off item doesn't count: it was bought. Matching uses
+   `normalize`, against the current snapshot (server plus unsent local changes), and is
+   **recomputed on every render and again at the tap**, since polling keeps running. A
+   name that normalizes to nothing never matches.
+5. **Add** calls the existing `addItem` for each remaining item, so each gets its own id
+   and category on the device, exactly as if typed (ADR-0005, ADR-0008). The panel then
+   says "Added N items" and, until the queue is empty, to keep the page open; it says
+   "Synced" when they've reached the server.
+6. If all the items are already listed, there is nothing to add, and the panel says so.
 
 No server change. No new API route, no new mutation, no new table.
 
@@ -79,53 +96,72 @@ No server change. No new API route, no new mutation, no new table.
 
 **Good:**
 
-- The recipe page needs nothing but a link, so it works from any page that can link,
-  including ones we don't control.
-- Every added item travels the path typed items already travel, so the sync guarantees
-  apply unchanged.
+- The recipe page needs nothing but a link.
+- Every added item travels the path typed items already travel.
 - No server, schema, or protocol change, so nothing to migrate and nothing new to break
   on the other phone.
 
 **Bad, or merely different:**
 
-- **The token is now in a second place.** Whatever page carries the button carries the
-  household link. For the recipe page that's a private page only the two of us can open,
-  and the link stays out of its repo (it lives in that app's untracked local config). If
-  that page were ever shared wider, the list would be shared with it. Revocation is still
-  ADR-0004's: a new household.
-- **On iPhone it opens in Safari, not the installed app.** It works, and the items sync
-  to both phones, but it's a different window than the one people are used to.
-- **First open in Safari has no cache**, so the confirm waits a moment for the first sync.
-- **The fragment can be edited by anyone holding the link.** Someone with the link could
-  already add anything, so this gives them nothing new.
+- **The household link now lives in a page hosted by a third party.** The recipe page is a
+  claude.ai artifact, so the token sits in content claude.ai stores and serves, readable by
+  anyone that page is shared with. ADR-0004 kept the URL away from anything that could
+  observe it; this knowingly relaxes that, for this one page, under the same threat model
+  (it's a grocery list). The token stays out of that app's repository. If the page were
+  ever shared wider, revoke as ADR-0004 says: a new household, and a new link in that page.
+- **Adding needs signal.** In a store with no signal, the button can't be used. That is
+  the price of never queuing into a browser tab that might not open again.
+- **There is still a short window.** If signal drops between Add and the send, the items
+  wait in that tab's queue. The panel says to keep it open, but a person can close it.
+- **On iPhone it opens in Safari, not the installed app.** It works and the items sync,
+  but it's a different window than the one people are used to.
+- **First open in a fresh browser has no cache**, so the confirm waits a moment.
+- **A fresh browser has no category history.** Corrections remembered on the phones
+  (ADR-0008) aren't in a new Safari tab's replica, so a corrected item can land in its
+  dictionary aisle until it's corrected again.
+- **Anyone holding the link can edit the fragment.** Anyone holding the link could already
+  add anything, so this gives them nothing new.
+- **Roadmap.** "Recipe → list" (paste any recipe) stays on the roadmap. This only covers
+  pages that build the link themselves.
 
 ## Alternatives considered
 
 ### The recipe page calls the API directly
 
-What we'd want if we could have it: one tap, no confirm screen. Ruled out by the artifact
-host's content security policy, which blocks all requests to other hosts. Working around it
-would also mean CORS on our API, which ADR-0003 rejected.
+One tap, no confirm screen. Ruled out by the artifact host's content security policy,
+which blocks requests to other hosts. Working around it would also mean CORS on our API,
+which ADR-0003 rejected.
+
+### Add anyway when the first sync fails
+
+The person tapped the button, so honor it, and let it sync later. Rejected: in a Safari
+tab opened from a link, "later" means "next time this browser opens the list with
+signal", which may be never, and Safari can clear the storage first. That is a list that's
+quietly wrong (principle 1 outranks the extra trip).
+
+### Clear the fragment only after Add or Cancel
+
+Simpler, but while the panel is open, Add to Home Screen would bookmark the fragment, and
+the icon would offer the same items on every launch.
 
 ### A query string instead of a fragment
 
-`?add=...` is easier to read in a URL bar, but the server sees it, and it lands in
-Cloudflare's request logs. The server has no use for it, since the client does the adding.
+`?add=...` is easier to read, but the server sees it, and it lands in Cloudflare's request
+logs. The server has no use for it, since the client does the adding.
 
 ### Add without a confirm screen
 
-Saves a tap, but a link can be opened by accident, by a restored tab, or by a preview, and
-an unasked-for batch of items on the list is a list that's quietly wrong. The confirm also
-gives "already on the list" somewhere to be shown.
+Saves a tap, but a link can be opened by accident or by a restored tab, and an unasked
+batch of items is a list that's quietly wrong. The confirm also gives "already on the
+list" somewhere to be shown.
 
 ### A new `/api/quick-add`-style endpoint
 
 Reserved for Siri (ADR-0002, ADR-0007). It would need a request from the recipe page,
-which is the thing we can't make. And adding on the server would bypass client-side
-categorization and the remembered corrections.
+which is the thing we can't make.
 
 ### Copy to clipboard and paste
 
-The recipe page copies the item names, and you paste into the add bar. No change here at
-all, but the add bar takes one item per submit, so a paste of six lines becomes one item
-named with all six. Fixing that is a bigger change than this one.
+The recipe page copies the item names, and you paste into the add bar. No change here,
+but the add bar takes one item per submit, so a pasted list of six becomes one item named
+with all six. Fixing that is a bigger change than this one.
