@@ -1,6 +1,6 @@
 # ADR-0010: Add items from a link
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-12
 
 ## Context
