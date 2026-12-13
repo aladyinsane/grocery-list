@@ -402,3 +402,39 @@ body {
   color: var(--ink-soft);
   font-size: 0.9rem;
 }
+
+/* --- items from a link (ADR-0010) --------------------------------------------------- */
+
+.linkadd__from {
+  margin: 0 0 0.5rem;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.linkadd__items {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.linkadd__items li + li {
+  margin-top: 0.25rem;
+}
+
+.linkadd__item--listed {
+  color: var(--ink-soft);
+}
+
+.linkadd__tag {
+  font-size: 0.85rem;
+}
+
+.linkadd__buttons {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin-top: 0.9rem;
+}
+
+.linkadd__buttons .install__dismiss {
+  margin-top: 0;
+}

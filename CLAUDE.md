@@ -72,6 +72,7 @@ alongside the data.
 | 0005 | Polling on a revision cursor, not websockets | A cursor can't miss an update; a dropped socket message can. And you'd need the cursor anyway for reconnect |
 | 0006 | Custom domain, `groceries.laurenchaplinski.com` | The host is frozen into every home screen icon, so it had to be settled before anyone installed. workers.dev stays live as the fallback |
 | 0008 | Categorize on the client at add time, stored as a synced field | Not computed at render: a manual correction has to live somewhere, and an offline add has to be categorized with no network |
+| 0010 | Other pages add items by linking with them in the fragment; the app asks first | Add only when online, and "Synced" only once the server confirms the new ids: a Safari tab's queue may never be sent |
 
 ## Layout
 

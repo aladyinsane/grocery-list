@@ -97,20 +97,23 @@ export class SyncEngine {
 
   // --- user actions -------------------------------------------------------------------
 
-  addItem(name: string): void {
+  /** Returns the new item's id, so a caller can tell when the server has it (ADR-0010). */
+  addItem(name: string): string | null {
     const trimmed = name.trim();
-    if (!trimmed) return;
+    if (!trimmed) return null;
+    const itemId = crypto.randomUUID();
     // The id and the category are both decided here, before the network is involved. The
     // id is what makes a retried request impossible to turn into a duplicate line; the
     // category is what makes an offline add land in the right aisle immediately
     // (ADR-0008).
     this.enqueue({
       op: 'addItem',
-      itemId: crypto.randomUUID(),
+      itemId,
       name: trimmed,
       category: categorize(trimmed, this.remembered()),
       clientTime: Date.now(),
     });
+    return itemId;
   }
 
   setCategory(itemId: string, category: Category): void {
