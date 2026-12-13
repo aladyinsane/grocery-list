@@ -37,6 +37,7 @@ and what we now have to live with as a result.
 | [0006](0006-serve-from-a-custom-domain.md) | Serve the app from a custom domain | Accepted |
 | [0008](0008-automatic-item-categorization.md) | Automatic item categorization | Accepted |
 | [0009](0009-deploy-automatically-on-merge-to-main.md) | Deploy automatically on merge to main | Accepted |
+| [0010](0010-add-items-from-a-link.md) | Add items from a link | Proposed |
 
 Planned, not yet written:
 
