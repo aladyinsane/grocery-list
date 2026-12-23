@@ -9,6 +9,7 @@ What runs: live app on Cloudflare for two users.
 
 ## Ready
 
+- Stop the app from silently throwing away unsynced changes: in `syncNow` (`apps/web/src/sync/engine.ts`), any 4xx except 404 empties the queue, and the phone only says "Offline". A 403 or 429 from Cloudflare would lose real items. Keep the queue for errors that can pass, and say so when a change is dropped.
 - Add-from-link panel: no test covers the panel's two lines that keep "Synced" once shown (needs a DOM test setup such as jsdom, a new dev dependency; Lauren's call).
 - UI copy and ADR-0008 still say "shop" (InstallHelp "works in the shop", ADR-0008 "walk a shop"); American usage is "store". ADR-0008 is accepted, so only the UI copy can change.
 
