@@ -9,6 +9,10 @@ directory = "../web/dist"
 binding = "ASSETS"
 # Any path that isn't a real file falls back to index.html, so /h/<token> loads the app.
 not_found_handling = "single-page-application"
+# Serve /index.html as itself. The default redirects it to `/`, and browsers refuse a
+# redirected response from a service worker, so once iOS dropped the cached copy the list
+# would not open at all. `/` still works: it falls back to index.html like /h/<token>.
+html_handling = "none"
 
 [[d1_databases]]
 binding = "DB"

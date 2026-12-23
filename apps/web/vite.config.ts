@@ -60,6 +60,10 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Names the precache. A phone that lost its cached copy only rebuilds it when a new
+        // service worker installs, and that only happens when sw.js changes. Changing this
+        // name forces it: every phone downloads a full fresh copy on its next open.
+        cacheId: 'groceries',
         // Precache the shell so the icon opens instantly to the last-known list with no
         // signal at all (ADR-0005). API responses are deliberately never cached -- a
         // stale list served from a cache is exactly the failure we are here to prevent.
