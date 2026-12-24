@@ -10,6 +10,13 @@
 import type { Category } from './categories.js';
 import type { Item, Revision, Timestamp } from './types.js';
 
+/**
+ * The longest item name the API accepts, as `string.length` counts it. An input's
+ * `maxLength` counts the same way, so the app can stop typing exactly where the API would
+ * refuse the name.
+ */
+export const MAX_NAME_LENGTH = 200;
+
 /** Add a new item. Carries the client-generated id, so a retry cannot duplicate it. */
 export interface AddItemMutation {
   op: 'addItem';

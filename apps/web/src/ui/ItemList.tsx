@@ -12,7 +12,7 @@
  */
 
 import { useRef, useState } from 'react';
-import { CATEGORIES, type Category, type Item } from '@grocery/shared';
+import { CATEGORIES, MAX_NAME_LENGTH, type Category, type Item } from '@grocery/shared';
 import { groupedItems } from '../sync/merge.js';
 
 /**
@@ -112,6 +112,7 @@ function ItemRow({
           <input
             className="item__edit"
             value={draft}
+            maxLength={MAX_NAME_LENGTH}
             autoFocus
             onChange={(event) => setDraft(event.target.value)}
             onBlur={(event) => {

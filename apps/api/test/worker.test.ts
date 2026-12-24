@@ -2,6 +2,7 @@
  * The Worker's routing, auth and response shape (ADR-0004), driven through real Requests.
  */
 
+import { MAX_NAME_LENGTH } from '@grocery/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import worker from '../src/index.js';
 import type { Env } from '../src/db.js';
@@ -147,6 +148,15 @@ describe('rejecting bad input', () => {
       mutations: [{ op: 'addItem', itemId: 'a', name: '', category: 'Other', clientTime: 1 }],
     });
     expect((await post(body)).status).toBe(400);
+  });
+
+  it('takes a name up to the limit the app stops typing at, and nothing longer', async () => {
+    const add = (name: string) =>
+      JSON.stringify({
+        mutations: [{ op: 'addItem', itemId: 'a', name, category: 'Other', clientTime: 1 }],
+      });
+    expect((await post(add('x'.repeat(MAX_NAME_LENGTH)))).status).toBe(200);
+    expect((await post(add('x'.repeat(MAX_NAME_LENGTH + 1)))).status).toBe(400);
   });
 
   it('rejects an add with no category', async () => {
