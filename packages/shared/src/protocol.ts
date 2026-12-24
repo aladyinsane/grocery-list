@@ -61,9 +61,16 @@ export interface DeleteItemMutation {
   clientTime: Timestamp;
 }
 
-/** Tombstone every currently-checked item. Expands server-side into individual deletes. */
+/**
+ * Tombstone the named items that are still checked.
+ *
+ * Naming them is what makes a resend safe: "whatever is checked now" would also delete
+ * anything checked since the first send. App versions before 2026-12-24 leave `itemIds`
+ * out, and that still clears everything checked.
+ */
 export interface ClearCheckedMutation {
   op: 'clearChecked';
+  itemIds?: string[];
   clientTime: Timestamp;
 }
 

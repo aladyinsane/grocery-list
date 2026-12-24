@@ -138,6 +138,37 @@ describe('the cursor after sending queued changes', () => {
   });
 });
 
+describe('clearing what is checked', () => {
+  const queued = () =>
+    (JSON.parse(localStorage.getItem('grocery-list:v1')!) as { pending: Mutation[] }).pending;
+
+  it('names the items checked on this screen when it was tapped', () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('no signal'))));
+    // Real taps never share a millisecond, and a check no newer than its item is ignored.
+    let now = 1_000;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => (now += 1));
+    const engine = new SyncEngine('token');
+    const milk = engine.addItem('milk')!;
+    const bread = engine.addItem('bread')!;
+    engine.setChecked(milk, true);
+    engine.clearChecked();
+    engine.setChecked(bread, true);
+
+    expect(queued().find((m) => m.op === 'clearChecked')).toMatchObject({ itemIds: [milk] });
+    expect(engine.getSnapshot().items.map((i) => i.name)).toEqual(['bread']);
+    clock.mockRestore();
+  });
+
+  it('queues nothing when nothing is checked', () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('no signal'))));
+    const engine = new SyncEngine('token');
+    engine.addItem('milk');
+    engine.clearChecked();
+
+    expect(queued().map((m) => m.op)).toEqual(['addItem']);
+  });
+});
+
 describe('when the network is gone', () => {
   it('keeps the change queued and says so, rather than losing it', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));

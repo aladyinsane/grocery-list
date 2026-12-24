@@ -100,7 +100,7 @@ describe('applying mutations', () => {
     expect(items[0]?.name).toBe('oat milk');
   });
 
-  it('expands clearChecked into a tombstone per checked item', async () => {
+  it('still clears everything checked for an app version that names no items', async () => {
     await apply([add('a', 'milk'), add('b', 'bread'), add('c', 'eggs')]);
     await apply([
       { op: 'setChecked', itemId: 'a', checked: true, clientTime: 6_000 },
@@ -110,6 +110,38 @@ describe('applying mutations', () => {
 
     const { items } = await listChanges(db, await refresh(), 0);
     expect(items.map((i) => i.name)).toEqual(['bread']);
+  });
+
+  it('clears nothing new when the same clear is sent twice', async () => {
+    // The reply to the first one was lost, and the bread was checked off in between.
+    const clear: Mutation = { op: 'clearChecked', itemIds: ['a'], clientTime: 7_000 };
+    await apply([add('a', 'milk'), add('b', 'bread')]);
+    await apply([{ op: 'setChecked', itemId: 'a', checked: true, clientTime: 6_000 }]);
+    await apply([clear]);
+    await apply([{ op: 'setChecked', itemId: 'b', checked: true, clientTime: 8_000 }]);
+    await apply([clear]);
+
+    const { items } = await listChanges(db, await refresh(), 0);
+    expect(items.map((i) => i.name)).toEqual(['bread']);
+  });
+
+  it('keeps an item that was unchecked before the clear arrived', async () => {
+    await apply([add('a', 'milk'), add('b', 'bread')]);
+    await apply([{ op: 'setChecked', itemId: 'a', checked: true, clientTime: 6_000 }]);
+    await apply([{ op: 'clearChecked', itemIds: ['a', 'b'], clientTime: 7_000 }]);
+
+    const { items } = await listChanges(db, await refresh(), 0);
+    expect(items.map((i) => i.name)).toEqual(['bread']);
+  });
+
+  it('clears more items at once than D1 allows values in one query', async () => {
+    const ids = Array.from({ length: 150 }, (_, i) => `item-${i}`);
+    await apply(ids.map((id) => add(id, id)));
+    await apply(ids.map((itemId) => ({ op: 'setChecked', itemId, checked: true, clientTime: 6_000 })));
+    await apply([{ op: 'clearChecked', itemIds: ids, clientTime: 7_000 }]);
+
+    const { items } = await listChanges(db, await refresh(), 0);
+    expect(items).toHaveLength(0);
   });
 
   it('keeps a delete that arrived before the add it refers to', async () => {
@@ -126,7 +158,16 @@ describe('applying mutations', () => {
     const other = (await findHousehold(db, await hashToken('other')))!;
 
     await apply([add('a', 'milk')]);
-    await applyMutations(db, other, [{ op: 'clearChecked', clientTime: 9_000 }], 10_000);
+    await apply([{ op: 'setChecked', itemId: 'a', checked: true, clientTime: 6_000 }]);
+    await applyMutations(
+      db,
+      other,
+      [
+        { op: 'clearChecked', clientTime: 9_000 },
+        { op: 'clearChecked', itemIds: ['a'], clientTime: 9_000 },
+      ],
+      10_000,
+    );
 
     const { items } = await listChanges(db, await refresh(), 0);
     expect(items).toHaveLength(1);

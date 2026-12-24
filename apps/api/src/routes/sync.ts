@@ -54,6 +54,10 @@ export async function handleMutations(
   return json<MutationsResponse>(result);
 }
 
+function isItemId(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 64;
+}
+
 /**
  * Reject anything malformed before it reaches SQL.
  *
@@ -69,7 +73,7 @@ function validate(value: unknown): Mutation | null {
   if (typeof clientTime !== 'number' || !Number.isFinite(clientTime)) return null;
 
   const itemId = m['itemId'];
-  const hasItemId = typeof itemId === 'string' && itemId.length > 0 && itemId.length <= 64;
+  const hasItemId = isItemId(itemId);
 
   const name = m['name'];
   const hasName = typeof name === 'string' && name.length > 0 && name.length <= MAX_NAME_LENGTH;
@@ -106,8 +110,13 @@ function validate(value: unknown): Mutation | null {
         : null;
     case 'deleteItem':
       return hasItemId ? { op: 'deleteItem', itemId: itemId as string, clientTime } : null;
-    case 'clearChecked':
-      return { op: 'clearChecked', clientTime };
+    case 'clearChecked': {
+      const itemIds = m['itemIds'];
+      if (itemIds === undefined) return { op: 'clearChecked', clientTime };
+      return Array.isArray(itemIds) && itemIds.every(isItemId)
+        ? { op: 'clearChecked', itemIds, clientTime }
+        : null;
+    }
     default:
       return null;
   }

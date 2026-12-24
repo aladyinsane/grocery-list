@@ -104,7 +104,8 @@ export function applyMutation(items: ItemMap, mutation: Mutation): ItemMap {
     case 'clearChecked': {
       let changed = false;
       for (const item of Object.values(next)) {
-        if (item.checked && item.deletedAt == null) {
+        const named = mutation.itemIds?.includes(item.id) ?? true;
+        if (named && item.checked && item.deletedAt == null) {
           next[item.id] = { ...item, deletedAt: mutation.clientTime };
           changed = true;
         }

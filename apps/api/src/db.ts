@@ -267,7 +267,19 @@ function statementFor(db: D1Database, id: string, mutation: Mutation): D1Prepare
         .bind(mutation.itemId, id, mutation.clientTime, mutation.clientTime, id);
 
     case 'clearChecked':
-      // Expands server-side, so the client sends one small mutation rather than N.
+      // Only the items named, so a resend can't reach one checked since; and only those
+      // still checked, so one the other phone unchecked meanwhile stays. The ids go in as
+      // one JSON value because D1 allows 100 bound values per query.
+      if (mutation.itemIds) {
+        return db
+          .prepare(
+            `UPDATE items SET deleted_at = ?, revision = ${CURRENT_REVISION}` +
+              ' WHERE household_id = ? AND checked = 1 AND deleted_at IS NULL' +
+              ' AND id IN (SELECT value FROM json_each(?))',
+          )
+          .bind(mutation.clientTime, id, id, JSON.stringify(mutation.itemIds));
+      }
+      // An app version from before clears named their items.
       return db
         .prepare(
           `UPDATE items SET deleted_at = ?, revision = ${CURRENT_REVISION}` +

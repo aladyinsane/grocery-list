@@ -127,6 +127,20 @@ describe('deletes', () => {
     const cleared = applyMutation(start, { op: 'clearChecked', clientTime: 400 });
     expect(visibleItems(cleared).map((i) => i.name)).toEqual(['bread']);
   });
+
+  it('clears only the items named, and only those still checked', () => {
+    const start: ItemMap = {
+      a: item({ id: 'a', name: 'milk', checked: true, createdAt: 1 }),
+      b: item({ id: 'b', name: 'bread', checked: false, createdAt: 2 }),
+      c: item({ id: 'c', name: 'eggs', checked: true, createdAt: 3 }),
+    };
+    const cleared = applyMutation(start, {
+      op: 'clearChecked',
+      itemIds: ['a', 'b'],
+      clientTime: 400,
+    });
+    expect(visibleItems(cleared).map((i) => i.name)).toEqual(['bread', 'eggs']);
+  });
 });
 
 describe('the offline queue', () => {
