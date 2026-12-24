@@ -5,9 +5,9 @@ What runs: live app on Cloudflare for two users.
 
 ## Waiting on Lauren
 
-## In progress
+- Decide on PR #31 ("Clear checked" deletes only the items it was tapped for), and merge it if the remaining case is OK: an item unchecked and checked again on the other phone before the clear arrives is still deleted.
 
-- Make "Clear checked" safe to resend: it will name the items that were checked when it was tapped, so a second send can't delete anything else. Built, PR open; `qa-peer` is checking it, then Lauren merges.
+## In progress
 
 ## Ready
 
@@ -15,6 +15,7 @@ What runs: live app on Cloudflare for two users.
 - Add-from-link panel: no test covers the panel's two lines that keep "Synced" once shown (needs a DOM test setup such as jsdom, a new dev dependency; Lauren's call).
 - UI copy and ADR-0008 still say "shop" (InstallHelp "works in the shop", ADR-0008 "walk a shop"); American usage is "store". ADR-0008 is accepted, so only the UI copy can change.
 - Check that `items` is a list before removing sent changes from the queue in `flush()`: a 200 with the wrong JSON loses the batch (older bug, very unlikely, found in the PR 29 check).
+- Stop cleared items from reappearing briefly when a clear is sent again after a lost reply: `flush()` shows the old list until the next poll (older bug, found in the PR 31 check).
 
 ## Done
 
