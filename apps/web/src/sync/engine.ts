@@ -277,8 +277,8 @@ export class SyncEngine {
       this.pending = this.pending.slice(batch.length);
       // Keep showing what the batch did, not just what the reply lists. A batch sent again
       // after a lost reply changes nothing the second time, so its reply is empty, and a
-      // cleared item would come back until the next poll. If the other phone's edit won
-      // instead, that edit is past our cursor and the poll brings it.
+      // cleared item would come back until the next poll. The poll settles anything the
+      // server decided differently.
       this.server = mergeChanges(replay(this.server, batch), result.items);
       // Deliberately NOT advancing the cursor to result.revision. Our write lands at the
       // newest revision, but the revisions between our old cursor and that one belong to
@@ -311,6 +311,12 @@ export class SyncEngine {
     this.server = response.resync
       ? Object.fromEntries(response.items.map((item) => [item.id, item]))
       : mergeChanges(this.server, response.items);
+    // Revision 0 means flush() added the item but no reply has listed it. If the server
+    // still had it, this poll would have. It was deleted before our cursor (by another tab
+    // of this browser, say), so no later poll would ever take it off the screen.
+    this.server = Object.fromEntries(
+      Object.entries(this.server).filter(([, item]) => item.revision > 0),
+    );
     this.revision = Math.max(response.revision, highestRevision(response.items, this.revision));
     this.persist();
   }

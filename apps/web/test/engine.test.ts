@@ -236,6 +236,29 @@ describe('when changes are sent again after a lost reply', () => {
     expect(shown(new SyncEngine('token')).sort()).toEqual([...after].sort());
   });
 
+  it('drops an add at the next poll if the server never lists it', async () => {
+    // Two tabs share the queue. The other one sent this add, jam was then deleted, and our
+    // first load skipped the tombstone and moved our cursor past it.
+    const jam: Mutation = {
+      op: 'addItem', itemId: 'jam', name: 'jam', category: 'Other', clientTime: 10,
+    };
+    localStorage.setItem(
+      'grocery-list:v1',
+      JSON.stringify({ token: 'token', revision: 7, server: { milk }, pending: [jam], dropped: [] }),
+    );
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ revision: 7, items: [], resync: false })),
+    );
+    const engine = new SyncEngine('token');
+    engine.start();
+    await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('synced'));
+
+    expect(engine.getSnapshot().pendingCount).toBe(0);
+    expect(shown(engine)).toEqual(['milk (checked)']);
+    expect(shown(new SyncEngine('token'))).toEqual(['milk (checked)']);
+  });
+
   it('still lets the other phone win at the next poll', async () => {
     // They unchecked milk before our clear arrived, so the server never cleared it.
     const theirs = { ...milk, checked: false, checkedUpdatedAt: 20, revision: 6 };

@@ -32,8 +32,9 @@ already happened once.
 **What the server accepts stays on screen.** When a batch is accepted, `flush()` applies it
 to the copy before adding the items in the reply. The reply alone isn't enough: a batch
 sent again after a lost reply changes nothing the second time, so nothing is listed, and
-cleared items used to come back until the next poll. This is safe only because the cursor
-stays put, so the poll still brings anything the other phone changed.
+cleared items used to come back until the next poll. The next poll settles anything the
+server decided differently: the cursor stayed put, so it brings what the other phone
+changed, and it drops any added item the server still hasn't listed.
 
 **When a change is dropped (changed 2026-12-23).** Only one answer drops a queued change:
 our API's own 400 saying `malformed mutation`, for something it can never accept, such as a

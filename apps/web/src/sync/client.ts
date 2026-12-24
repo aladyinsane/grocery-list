@@ -52,8 +52,8 @@ export async function pushMutations(
     }
     throw new ApiError('could not save changes', response.status);
   }
-  // A 200 can come from something in front of our API, like a Wi-Fi sign-in page. The caller
-  // drops what it sent on the strength of this reply, so it has to look like ours.
+  // A 200 with JSON can come from something in front of our API. The caller drops what it
+  // sent on the strength of this reply, so it has to look like ours.
   const result = (await response.json()) as MutationsResponse | null;
   if (!Array.isArray(result?.items)) {
     throw new ApiError('the reply was not from our API', response.status);
