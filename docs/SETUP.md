@@ -73,7 +73,8 @@ if you close the app or your phone restarts in between.
 
 **How do I know it's up to date?**
 Look at the line under "Groceries." It always tells you: "Synced just now," "Syncing…," or
-"Offline — 2 changes waiting." If it doesn't say there's a problem, there isn't one.
+"Offline — 2 changes waiting." If something couldn't be saved, a box just below it says what.
+If it doesn't say there's a problem, there isn't one.
 
 **How quickly does my partner see what I add?**
 Within about three seconds, as long as their app is open.

@@ -8,7 +8,7 @@ src/sync/engine.ts   the poll loop, the durable queue, status, categorizing on a
 src/sync/storage.ts  localStorage persistence and the token in the URL
 src/sync/client.ts   the two API calls
 src/addFromLink.ts   reading items from a link's fragment, and which are already listed
-src/ui/              ItemList, AddBar, SyncStatus, InstallHelp, Landing, AddFromLink
+src/ui/              ItemList, AddBar, SyncStatus, InstallHelp, Landing, AddFromLink, DroppedNotice
 ```
 
 ## How the client models sync
