@@ -1,0 +1,6 @@
+# Cloudflare answers page loads and files without running the Worker, so the headers in
+# apps/api/src/http.ts have to be repeated here. test/served-shell.test.ts keeps them equal.
+/*
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY

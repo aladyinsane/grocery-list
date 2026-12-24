@@ -11,9 +11,12 @@
  * Cloudflare's asset server and not from any code of ours.
  */
 
+import { request } from 'node:http';
+import type { IncomingHttpHeaders } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { unstable_startWorker } from 'wrangler';
+import { SECURITY_HEADERS } from '../../api/src/http.js';
 
 const config = fileURLToPath(new URL('../../api/wrangler.toml', import.meta.url));
 
@@ -38,6 +41,22 @@ const get = async (path: string) => {
   return { status: response.status, body: await response.text() };
 };
 
+/**
+ * Opens a path the way a browser does. `Sec-Fetch-Mode: navigate` is what makes Cloudflare
+ * skip the Worker, and fetch() won't let us set it.
+ */
+const open = async (path: string) => {
+  const url = new URL(path, await worker.url);
+  return new Promise<IncomingHttpHeaders>((resolve, reject) => {
+    request(url, { headers: { 'Sec-Fetch-Mode': 'navigate' } }, (response) => {
+      response.resume();
+      resolve(response.headers);
+    })
+      .on('error', reject)
+      .end();
+  });
+};
+
 describe('the app shell, as the Worker really serves it', () => {
   it.each(['/index.html', '/', '/h/some-token'])('serves %s directly, not as a redirect', async (path) => {
     const { status, body } = await get(path);
@@ -50,6 +69,16 @@ describe('the app shell, as the Worker really serves it', () => {
     expect(status).toBe(200);
     expect(JSON.parse(body)).toHaveProperty('name', 'Groceries');
   });
+
+  it.each(['/', '/h/some-token', '/index.html', '/sw.js', '/api/list'])(
+    'sends the security headers when a browser opens %s',
+    async (path) => {
+      const headers = await open(path);
+      for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+        expect(headers[name.toLowerCase()], name).toBe(value);
+      }
+    },
+  );
 
   it('still sends /api to the Worker', async () => {
     expect((await get('/api/list')).status).toBe(404);
