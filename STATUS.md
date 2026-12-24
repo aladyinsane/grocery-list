@@ -5,11 +5,13 @@ What runs: live app on Cloudflare for two users.
 
 ## Waiting on Lauren
 
+- Say yes to merging PR #35, which deploys the live app. It ignores a bad poll reply, and reads the household and its items together. `qa-peer` passed it and CI is green.
+
 ## In progress
 
-- Merge PR #35 once Lauren says yes: it ignores a bad poll reply, and reads the household and its items together. `qa-peer` is checking it.
-
 ## Ready
+
+- Decide whether to stop a deleted item from coming back in one very rare case: a phone's add is saved but the reply is lost, the other phone deletes the item, and the first phone stays offline over 30 days before sending the add again. Older than PR #35, where `qa-peer` found it.
 
 ## Done
 
