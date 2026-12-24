@@ -1,13 +1,15 @@
 /** Response helpers. */
 
 /**
- * Headers applied to every response.
+ * Headers applied to every response the Worker sends.
+ *
+ * Page loads and files skip the Worker, so apps/web/public/_headers repeats these.
  *
  * `Referrer-Policy: no-referrer` matters more than usual here: the household token is in
  * the URL, so a referrer leak would hand the whole list to whatever was linked
  * (ADR-0004). The rest keep the page from being framed or sniffed.
  */
-const SECURITY_HEADERS: Record<string, string> = {
+export const SECURITY_HEADERS: Record<string, string> = {
   'Referrer-Policy': 'no-referrer',
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',

@@ -9,7 +9,8 @@ migrations/0001_init.sql households + items
 src/index.ts             routing and per-request auth
 src/auth.ts              token minting and hashing (ADR-0004)
 src/db.ts                the sync merge rules in SQL (ADR-0005)
-src/http.ts              response helpers and security headers
+src/http.ts              response helpers and security headers (page loads skip the Worker
+                         and get theirs from apps/web/public/_headers)
 src/routes/              the three endpoints
 ```
 
