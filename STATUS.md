@@ -5,16 +5,15 @@ What runs: live app on Cloudflare for two users.
 
 ## Waiting on Lauren
 
-- Say yes to merging PR #35, which deploys the live app. It ignores a bad poll reply, and reads the household and its items together. `qa-peer` passed it and CI is green.
+- Open the app on both phones and check that each says "Synced", now that PR #35 is live.
 
 ## In progress
 
 ## Ready
 
-- Decide whether to stop a deleted item from coming back in one very rare case: a phone's add is saved but the reply is lost, the other phone deletes the item, and the first phone stays offline over 30 days before sending the add again. Older than PR #35, where `qa-peer` found it.
-
 ## Done
 
+- 2026-12-24: PR #35 merged and deployed: a bad poll reply no longer loses changes, and the API reads the household and its items together. Lauren accepted one rare case, noted in `apps/api/README.md`.
 - 2026-12-24: PR #33 merged and deployed: a 200 that isn't from our API no longer loses changes, and changes sent again after a lost reply no longer flicker. The first check found a deleted item could stay in a second tab; fixed before merging. Lauren confirmed both phones say "Synced" with PRs #32, #33 and #34 live.
 - 2026-12-24: PR #34 merged and deployed: the app and docs say "store" instead of "shop". The note about the add-from-link panel's untested lines is now a comment beside them in `AddFromLink.tsx`.
 - 2026-12-24: PR #32 merged and deployed: page loads carry the security headers, so other sites can't frame the app. Checked on the live site.
