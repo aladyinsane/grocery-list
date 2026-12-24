@@ -168,6 +168,15 @@ describe('rejecting bad input', () => {
     expect((await post(body)).status).toBe(400);
   });
 
+  it('takes a clear with or without named items, and rejects bad ones', async () => {
+    const clear = (extra: object) =>
+      JSON.stringify({ mutations: [{ op: 'clearChecked', clientTime: 1, ...extra }] });
+    expect((await post(clear({ itemIds: ['a', 'b'] }))).status).toBe(200);
+    expect((await post(clear({}))).status).toBe(200);
+    expect((await post(clear({ itemIds: 'a' }))).status).toBe(400);
+    expect((await post(clear({ itemIds: ['a', 7] }))).status).toBe(400);
+  });
+
   it('rejects a category that is not a real aisle', async () => {
     const body = JSON.stringify({
       mutations: [{ op: 'setCategory', itemId: 'a', category: 'Aisle 7', clientTime: 1 }],

@@ -144,8 +144,11 @@ export class SyncEngine {
     this.enqueue({ op: 'deleteItem', itemId, clientTime: Date.now() });
   }
 
+  /** Names what is checked on this screen now, so a resend can't clear anything else. */
   clearChecked(): void {
-    this.enqueue({ op: 'clearChecked', clientTime: Date.now() });
+    const itemIds = this.snapshot.items.filter((item) => item.checked).map((item) => item.id);
+    if (itemIds.length === 0) return;
+    this.enqueue({ op: 'clearChecked', itemIds, clientTime: Date.now() });
   }
 
   /** The user has read what couldn't be saved. */

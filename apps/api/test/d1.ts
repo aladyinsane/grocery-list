@@ -24,6 +24,8 @@ class FakeStatement {
   ) {}
 
   bind(...args: unknown[]): FakeStatement {
+    // D1's limit, which plain SQLite doesn't share.
+    if (args.length > 100) throw new Error('too many SQL variables');
     return new FakeStatement(this.db, this.sql, args);
   }
 
