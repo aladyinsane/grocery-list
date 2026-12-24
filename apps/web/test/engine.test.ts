@@ -169,6 +169,112 @@ describe('clearing what is checked', () => {
   });
 });
 
+/**
+ * The server took the batch but its reply got lost, so the phone sends it again. The second
+ * reply lists nothing, because nothing changed the second time.
+ */
+describe('when changes are sent again after a lost reply', () => {
+  const milk: Item = { ...otherPhonesItem, id: 'milk', name: 'milk', checked: true, revision: 5 };
+
+  function stubLostReply(pollItems: Item[]) {
+    const server = { sends: 0, pollWorks: false };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.startsWith('/api/mutations')) {
+          server.sends += 1;
+          if (server.sends === 1) throw new TypeError('Failed to fetch');
+          return Response.json({ revision: 7, items: [] });
+        }
+        if (!server.pollWorks) throw new TypeError('Failed to fetch');
+        const since = Number(new URL(url, 'https://x').searchParams.get('since'));
+        const items = pollItems.filter((item) => item.revision > since);
+        return Response.json({ revision: 7, items, resync: false });
+      }),
+    );
+    return server;
+  }
+
+  /** What the screen shows, as "name" or "name (checked)". */
+  const shown = (engine: SyncEngine) =>
+    engine.getSnapshot().items.map((i) => (i.checked ? `${i.name} (checked)` : i.name));
+
+  function openWithMilk() {
+    localStorage.setItem(
+      'grocery-list:v1',
+      JSON.stringify({ token: 'token', revision: 5, server: { milk }, pending: [], dropped: [] }),
+    );
+    const handlers = new Map<string, () => void>();
+    vi.stubGlobal('window', {
+      addEventListener: (type: string, handler: () => void) => void handlers.set(type, handler),
+      removeEventListener() {},
+    });
+    return { engine: new SyncEngine('token'), retry: () => handlers.get('online')?.() };
+  }
+
+  it.each<[string, (engine: SyncEngine) => void, string[]]>([
+    ['a clear', (engine) => engine.clearChecked(), []],
+    ['a delete', (engine) => engine.remove('milk'), []],
+    ['an uncheck', (engine) => engine.setChecked('milk', false), ['milk']],
+    ['an add', (engine) => engine.addItem('coffee'), ['milk (checked)', 'coffee']],
+  ])('never undoes %s on screen while waiting for the next poll', async (_, change, after) => {
+    const server = stubLostReply([]);
+    const { engine, retry } = openWithMilk();
+    change(engine);
+    await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('offline'));
+
+    const seen: string[][] = [];
+    engine.subscribe(() => seen.push(shown(engine).sort()));
+    engine.start();
+    retry();
+    await vi.waitFor(() => expect(engine.getSnapshot().pendingCount).toBe(0));
+    await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('offline'));
+
+    expect(server.sends).toBe(2);
+    for (const screen of seen) expect(screen).toEqual([...after].sort());
+    // Also after a restart, since the poll that would settle it still hasn't happened.
+    expect(shown(new SyncEngine('token')).sort()).toEqual([...after].sort());
+  });
+
+  it('drops an add at the next poll if the server never lists it', async () => {
+    // Two tabs share the queue. The other one sent this add, jam was then deleted, and our
+    // first load skipped the tombstone and moved our cursor past it.
+    const jam: Mutation = {
+      op: 'addItem', itemId: 'jam', name: 'jam', category: 'Other', clientTime: 10,
+    };
+    localStorage.setItem(
+      'grocery-list:v1',
+      JSON.stringify({ token: 'token', revision: 7, server: { milk }, pending: [jam], dropped: [] }),
+    );
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ revision: 7, items: [], resync: false })),
+    );
+    const engine = new SyncEngine('token');
+    engine.start();
+    await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('synced'));
+
+    expect(engine.getSnapshot().pendingCount).toBe(0);
+    expect(shown(engine)).toEqual(['milk (checked)']);
+    expect(shown(new SyncEngine('token'))).toEqual(['milk (checked)']);
+  });
+
+  it('still lets the other phone win at the next poll', async () => {
+    // They unchecked milk before our clear arrived, so the server never cleared it.
+    const theirs = { ...milk, checked: false, checkedUpdatedAt: 20, revision: 6 };
+    const server = stubLostReply([theirs]);
+    const { engine, retry } = openWithMilk();
+    engine.clearChecked();
+    await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('offline'));
+
+    server.pollWorks = true;
+    engine.start();
+    retry();
+    await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('synced'));
+    expect(shown(engine)).toEqual(['milk']);
+  });
+});
+
 describe('when the network is gone', () => {
   it('keeps the change queued and says so, rather than losing it', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
@@ -308,6 +414,25 @@ describe('when a request is refused', () => {
     await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('offline'));
     expect(engine.getSnapshot().pendingCount).toBe(1);
   });
+
+  it.each([{}, null, { items: {} }, { ok: true }])(
+    'keeps the queue through a 200 that did not come from our API: %j',
+    async (reply) => {
+      const api = stubApi((url) =>
+        url.startsWith('/api/mutations') ? Response.json(reply) : undefined,
+      );
+      const { engine, retry } = startEngine();
+      engine.addItem('jam');
+
+      await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('offline'));
+      expect(engine.getSnapshot().pendingCount).toBe(1);
+      expect(new SyncEngine('token').getSnapshot().pendingCount).toBe(1);
+
+      api.respond = working;
+      retry();
+      await vi.waitFor(() => expect(api.names()).toEqual(['jam']));
+    },
+  );
 
   it('drops only the change that can never succeed, and sends the rest', async () => {
     const api = stubApi(noSignal);

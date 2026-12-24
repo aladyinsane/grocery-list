@@ -52,7 +52,13 @@ export async function pushMutations(
     }
     throw new ApiError('could not save changes', response.status);
   }
-  return (await response.json()) as MutationsResponse;
+  // A 200 with JSON can come from something in front of our API. The caller drops what it
+  // sent on the strength of this reply, so it has to look like ours.
+  const result = (await response.json()) as MutationsResponse | null;
+  if (!Array.isArray(result?.items)) {
+    throw new ApiError('the reply was not from our API', response.status);
+  }
+  return result;
 }
 
 /** The `error` our API puts in a refusal, or null when the body isn't one of ours. */

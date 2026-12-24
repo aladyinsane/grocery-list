@@ -2,8 +2,8 @@
  * The pure half of sync (ADR-0005). No network, no storage, no React -- so every
  * awkward concurrency case is an ordinary table-driven test.
  *
- * The client keeps two things: the last state it saw from the server, and the queue of
- * its own mutations the server has not acknowledged yet. What the screen shows is the
+ * The client keeps two things: its copy of the server's state, and the queue of its own
+ * mutations the server has not acknowledged yet. What the screen shows is the
  * first with the second replayed on top. That is why a phone in a dead zone feels
  * completely normal, and why nothing it does can be lost: the queue is durable, and
  * replaying it is deterministic.

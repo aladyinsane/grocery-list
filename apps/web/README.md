@@ -13,8 +13,8 @@ src/ui/              ItemList, AddBar, SyncStatus, InstallHelp, Landing, AddFrom
 
 ## How the client models sync
 
-It keeps two things: the last state it saw from the server, and the queue of its own
-mutations the server hasn't acknowledged. What you see is the first with the second
+It keeps two things: its copy of the server's state, and the queue of its own mutations the
+server hasn't acknowledged. What you see is the first with the second
 replayed on top.
 
 That split is why the app feels normal with no signal, and why nothing typed can be lost:
@@ -29,12 +29,20 @@ to the other phone — everything it did while we were offline. Only `poll()`, w
 a whole range, may move the cursor. `test/engine.test.ts` pins this; it is a bug that has
 already happened once.
 
+**What the server accepts stays on screen.** When a batch is accepted, `flush()` applies it
+to the copy before adding the items in the reply. The reply alone isn't enough: a batch
+sent again after a lost reply changes nothing the second time, so nothing is listed, and
+cleared items used to come back until the next poll. The next poll settles anything the
+server decided differently: the cursor stayed put, so it brings what the other phone
+changed, and it drops any added item the server still hasn't listed.
+
 **When a change is dropped (changed 2026-12-23).** Only one answer drops a queued change:
 our API's own 400 saying `malformed mutation`, for something it can never accept, such as a
 name over 200 characters (the app stops typing there, but the API still checks). The server
 refuses a whole batch for one bad change, so `flush()` halves the batch until the bad one is
 alone, drops only that, and sends the rest. Every other error keeps the queue and tries
-again, and a failed fetch never touches it. The phone says what was dropped in a box under
+again, and a failed fetch never touches it. So does a 200 whose reply has no list of items,
+because our API didn't send it. The phone says what was dropped in a box under
 the status line, which stays until someone taps OK.
 
 Before this, any 4xx except 404 emptied the whole queue, so one bad change couldn't block
