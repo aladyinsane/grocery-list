@@ -9,9 +9,11 @@ What runs: live app on Cloudflare for two users.
 
 Lauren OK'd these on 2026-12-24, with Claude merging each PR once `qa-peer` passes it and CI is green.
 
-1. Fix two old bugs in `flush()`, in one PR: a 200 with the wrong JSON loses the changes just sent, and cleared items reappear briefly when a clear is sent again after a lost reply. PR #33 open, `qa-peer` checking.
+1. Fix two old bugs in `flush()`, in one PR: a 200 with the wrong JSON loses the changes just sent, and cleared items reappear briefly when a clear is sent again after a lost reply. PR #33 open; `qa-peer` found a rare two-tab problem, now fixed, and is checking again.
 
 ## Ready
+
+- Check that a poll's reply has a revision and a list of items before saving it (`fetchChanges` in `client.ts`). A bad one could make the app drop its saved queue at the next open. Our API never sends one; found by `qa-peer` on PR #33.
 
 ## Done
 
