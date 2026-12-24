@@ -284,6 +284,25 @@ describe('tombstone retention', () => {
     expect(items.map((i) => i.name).sort()).toEqual(['bread', 'eggs']);
   });
 
+  it.each([
+    ['a purge', true, ['bread', 'eggs']],
+    ['an ordinary write', false, ['eggs']],
+  ])('counts %s that lands just after the household was looked up', async (_, purges, names) => {
+    await apply([add('a', 'milk'), add('b', 'bread')]);
+    const cursor = household.revision;
+    const now = 200 * DAY;
+    if (purges) await apply([{ op: 'deleteItem', itemId: 'a', clientTime: DAY }], DAY);
+
+    // The request looks the household up, then the other phone's write gets in first.
+    const lookedUp = await refresh();
+    const written = await applyMutations(db, lookedUp, [add('c', 'eggs', now)], now);
+
+    const { resync, items, revision } = await listChanges(db, lookedUp, cursor);
+    expect(resync).toBe(purges);
+    expect(items.map((i) => i.name).sort()).toEqual(names);
+    expect(revision).toBe(written.revision);
+  });
+
   it('keeps recent tombstones so a phone offline for a week still sees the delete', async () => {
     await apply([add('a', 'milk')]);
     const cursor = household.revision;

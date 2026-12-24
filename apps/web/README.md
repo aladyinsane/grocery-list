@@ -42,7 +42,9 @@ name over 200 characters (the app stops typing there, but the API still checks).
 refuses a whole batch for one bad change, so `flush()` halves the batch until the bad one is
 alone, drops only that, and sends the rest. Every other error keeps the queue and tries
 again, and a failed fetch never touches it. So does a 200 whose reply has no list of items,
-because our API didn't send it. The phone says what was dropped in a box under
+because our API didn't send it. `poll()` ignores a reply without a revision and a list of
+items for the same reason: saving it would make the app discard its queue the next time it
+opened. The phone says what was dropped in a box under
 the status line, which stays until someone taps OK.
 
 Before this, any 4xx except 404 emptied the whole queue, so one bad change couldn't block

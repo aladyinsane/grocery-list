@@ -110,31 +110,61 @@ export async function findHousehold(
  * snapshot. That happens on a first load, on a cursor from the future (which shouldn't
  * occur, but is cheap to be safe about), and on a cursor old enough that the tombstones
  * it needs have already been purged.
+ *
+ * The household is read again here, in the same batch as the items. With the row read
+ * earlier to check the token, another phone's write could land in between and purge a
+ * delete this client still needs, and nothing would tell it to resync.
  */
 export async function listChanges(
   db: D1Database,
   household: Household,
   since: Revision,
 ): Promise<{ revision: Revision; items: Item[]; resync: boolean }> {
-  const resync =
-    since <= 0 || since > household.revision || since < household.purgedThroughRevision;
+  const id = household.id;
 
-  const query = resync
-    ? db
-        .prepare(
-          `SELECT ${ITEM_COLUMNS} FROM items WHERE household_id = ? AND deleted_at IS NULL` +
-            ' ORDER BY revision',
-        )
-        .bind(household.id)
-    : db
+  if (since > 0) {
+    const { revision, purgedThrough, items } = await readTogether(
+      db,
+      id,
+      db
         .prepare(
           `SELECT ${ITEM_COLUMNS} FROM items WHERE household_id = ? AND revision > ?` +
             ' ORDER BY revision',
         )
-        .bind(household.id, since);
+        .bind(id, since),
+    );
+    if (since <= revision && since >= purgedThrough) return { revision, items, resync: false };
+  }
 
-  const { results } = await query.all<ItemRow>();
-  return { revision: household.revision, items: results.map(toItem), resync };
+  const { revision, items } = await readTogether(
+    db,
+    id,
+    db
+      .prepare(
+        `SELECT ${ITEM_COLUMNS} FROM items WHERE household_id = ? AND deleted_at IS NULL` +
+          ' ORDER BY revision',
+      )
+      .bind(id),
+  );
+  return { revision, items, resync: true };
+}
+
+/** Run an items query and read the household's counters in one transaction. */
+async function readTogether(
+  db: D1Database,
+  id: string,
+  itemsQuery: D1PreparedStatement,
+): Promise<{ revision: Revision; purgedThrough: Revision; items: Item[] }> {
+  const [counters, rows] = await db.batch([
+    db.prepare('SELECT revision, purged_through_revision FROM households WHERE id = ?').bind(id),
+    itemsQuery,
+  ]);
+  const row = counters!.results[0] as { revision: number; purged_through_revision: number };
+  return {
+    revision: row.revision,
+    purgedThrough: row.purged_through_revision,
+    items: (rows!.results as ItemRow[]).map(toItem),
+  };
 }
 
 /**

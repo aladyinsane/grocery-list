@@ -434,6 +434,25 @@ describe('when a request is refused', () => {
     },
   );
 
+  it.each([{ items: [] }, { revision: 3 }, { revision: '3', items: [] }, {}, null])(
+    'keeps later changes when a poll gets a 200 that did not come from our API: %j',
+    async (reply) => {
+      const api = stubApi((url) => (url.startsWith('/api/list') ? Response.json(reply) : undefined));
+      const { engine, retry } = startEngine();
+      await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('offline'));
+
+      // Saving that reply is what would lose a change queued after it, at the next open.
+      api.respond = (url) =>
+        url.startsWith('/api/mutations') ? new Response('', { status: 503 }) : Response.json(reply);
+      engine.addItem('jam');
+      expect(new SyncEngine('token').getSnapshot().pendingCount).toBe(1);
+
+      api.respond = working;
+      retry();
+      await vi.waitFor(() => expect(api.names()).toEqual(['jam']));
+    },
+  );
+
   it('drops only the change that can never succeed, and sends the rest', async () => {
     const api = stubApi(noSignal);
     const { engine, retry } = startEngine();
