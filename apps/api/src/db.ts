@@ -267,9 +267,10 @@ function statementFor(db: D1Database, id: string, mutation: Mutation): D1Prepare
         .bind(mutation.itemId, id, mutation.clientTime, mutation.clientTime, id);
 
     case 'clearChecked':
-      // Only the items named, so a resend can't reach one checked since; and only those
-      // still checked, so one the other phone unchecked meanwhile stays. The ids go in as
-      // one JSON value because D1 allows 100 bound values per query.
+      // Only the items named, so a resend can't reach others checked since; and only those
+      // still checked, so one the other phone unchecked meanwhile stays. A named item that
+      // was unchecked and checked again before this arrives is still deleted. The ids go in
+      // as one JSON value because D1 allows 100 bound values per query.
       if (mutation.itemIds) {
         return db
           .prepare(

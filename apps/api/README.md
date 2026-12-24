@@ -30,7 +30,8 @@ checked on screen, and the server deletes those that are still checked. Before t
 deleted whatever was checked when the request arrived. If the reply got lost, the app sent
 the clear again, and that also deleted anything checked in between. An item the other phone
 checked that hasn't reached this screen yet now stays, so nobody clears something they
-didn't see. A clear with no ids, from an app version before this, still works the old way.
+didn't see. One case is left: an item on that list that gets unchecked and checked again
+before the clear arrives is still deleted. A clear with no ids, from an app version before this, still works the old way.
 
 ## Tests
 
