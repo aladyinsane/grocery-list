@@ -275,7 +275,11 @@ export class SyncEngine {
       // Only the mutations we actually sent leave the queue; anything queued while the
       // request was in flight stays for the next pass.
       this.pending = this.pending.slice(batch.length);
-      this.server = mergeChanges(this.server, result.items);
+      // Keep showing what the batch did, not just what the reply lists. A batch sent again
+      // after a lost reply changes nothing the second time, so its reply is empty, and a
+      // cleared item would come back until the next poll. If the other phone's edit won
+      // instead, that edit is past our cursor and the poll brings it.
+      this.server = mergeChanges(replay(this.server, batch), result.items);
       // Deliberately NOT advancing the cursor to result.revision. Our write lands at the
       // newest revision, but the revisions between our old cursor and that one belong to
       // the other phone -- everything it did while we were offline. Jumping the cursor
