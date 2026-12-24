@@ -7,13 +7,15 @@ What runs: live app on Cloudflare for two users.
 
 ## In progress
 
+Lauren OK'd these on 2026-12-24, with Claude merging each PR once `qa-peer` passes it and CI is green.
+
+1. Send the security headers on page loads too, so other sites can't frame the app. PR open, `qa-peer` checking.
+2. Fix two old bugs in `flush()`, in one PR: a 200 with the wrong JSON loses the changes just sent, and cleared items reappear briefly when a clear is sent again after a lost reply.
+3. Change "shop" to "store" in the app's wording (ADR-0008 is accepted, so it stays as it is), and move the add-from-link test note below into the code beside the lines it covers.
+
 ## Ready
 
-- Send the security headers on page loads too: `apps/api/src/http.ts` says they are on every response, but opening `/h/<token>` skips the Worker, so nothing stops another site from framing the app (found in the PR #28 check).
 - Add-from-link panel: no test covers the panel's two lines that keep "Synced" once shown (needs a DOM test setup such as jsdom, a new dev dependency; Lauren's call).
-- UI copy and ADR-0008 still say "shop" (InstallHelp "works in the shop", ADR-0008 "walk a shop"); American usage is "store". ADR-0008 is accepted, so only the UI copy can change.
-- Check that `items` is a list before removing sent changes from the queue in `flush()`: a 200 with the wrong JSON loses the batch (older bug, very unlikely, found in the PR 29 check).
-- Stop cleared items from reappearing briefly when a clear is sent again after a lost reply: `flush()` shows the old list until the next poll (older bug, found in the PR 31 check).
 
 ## Done
 
