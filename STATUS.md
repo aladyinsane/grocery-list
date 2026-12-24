@@ -20,5 +20,3 @@ What runs: live app on Cloudflare for two users.
 
 - 2026-12-23: PR #28 merged and deployed: the icon opens the list again when the phone has lost its saved copy ("Response served by service worker has redirections"). Checked on the live site in desktop Edge, not on an iPhone.
 - 2026-12-19: Security PR #27 merged: `npm audit fix` cleared 1 critical and 3 high (wrangler, miniflare, ws, vite). 4 moderates left in vite-plugin-pwa; they wait for an upstream fix. Dependabot #26 closed as covered.
-
-- Add items from a link: ADR-0010 accepted (PR #24, merged by Lauren 2026-12-13); build merged as PR #25 and deployed 2026-12-13 (live bundle checked). Phone check comes with kid-helper PR #40.
