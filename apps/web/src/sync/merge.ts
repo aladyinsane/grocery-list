@@ -134,8 +134,8 @@ export function mergeChanges(server: ItemMap, changed: readonly Item[]): ItemMap
 }
 
 /**
- * Drop tombstones and put the list in shop order: aisle by aisle, and within an aisle the
- * order things were entered (ADR-0008).
+ * Drop tombstones and put the list in the order you walk the store: aisle by aisle, and
+ * within an aisle the order things were entered (ADR-0008).
  *
  * Checked items stay where they are rather than sinking to the bottom — a list that
  * rearranges itself under your thumb mid-aisle is disorienting.

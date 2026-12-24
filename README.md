@@ -5,7 +5,7 @@ A shared grocery list for two people, that actually syncs.
 We used a shared list in iOS Reminders for years. It worked well — items sorted themselves
 into aisles, Siri could add things hands-free, and it appeared on both phones instantly —
 right up until one iCloud account filled up and sync started failing quietly. A grocery
-list that *looks* current and isn't is worse than no list at all; you find out at the shop.
+list that *looks* current and isn't is worse than no list at all; you find out at the store.
 
 So this app has one job, and everything else is negotiable: **the list is the same on both
 phones, and when it isn't, the app says so.**
