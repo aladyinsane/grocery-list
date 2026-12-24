@@ -197,7 +197,7 @@ describe('catching up from the server', () => {
 });
 
 describe('aisles (ADR-0008)', () => {
-  it('groups the list into aisles, in shop order', () => {
+  it('groups the list into aisles, in store order', () => {
     const items: ItemMap = {
       a: item({ id: 'a', name: 'milk', category: 'Dairy & Eggs', createdAt: 1 }),
       b: item({ id: 'b', name: 'bananas', category: 'Produce', createdAt: 2 }),

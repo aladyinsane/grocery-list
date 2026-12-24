@@ -56,7 +56,7 @@ doesn't can't. Treat it a bit like a house key.
 - **Clear everything you've picked up:** tap "Clear N checked" at the bottom.
 
 Items sort themselves into aisles — Produce, Bakery, Dairy & Eggs and so on — in roughly
-the order you walk a shop. Anything it doesn't recognize goes under **Other**, and if you
+the order you walk a store. Anything it doesn't recognize goes under **Other**, and if you
 move it to the right aisle it will remember that the next time you add the same thing.
 
 ---
@@ -66,7 +66,7 @@ move it to the right aisle it will remember that the next time you add the same 
 **Do I need an account or password?**
 No. The link is all there is. Tapping the icon always opens straight into the list.
 
-**What if I have no signal at the shop?**
+**What if I have no signal at the store?**
 It still works. Add and check things off normally — it says "Offline — 2 changes waiting"
 at the top and sends everything as soon as you have signal again. Your changes are
 kept even if you close the app or your phone restarts in between. If one can't be saved, the
