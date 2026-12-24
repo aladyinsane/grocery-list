@@ -15,6 +15,7 @@ import { normalize, type Item } from '@grocery/shared';
 
 /** Enough for any recipe; a link asking for more is cut down, not refused. */
 export const MAX_LINK_ITEMS = 30;
+/** In code points. An emoji can count as 2 toward `MAX_NAME_LENGTH`, so keep this at half of it or less. */
 export const MAX_ITEM_LENGTH = 100;
 
 export interface AddRequest {

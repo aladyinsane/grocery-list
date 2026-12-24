@@ -3,6 +3,7 @@
 import {
   isCategory,
   MALFORMED_MUTATION,
+  MAX_NAME_LENGTH,
   type ListResponse,
   type Mutation,
   type MutationsResponse,
@@ -12,8 +13,6 @@ import { badRequest, json } from '../http.js';
 
 /** How many mutations one request may carry. Generous for a grocery list, bounded for us. */
 const MAX_MUTATIONS = 500;
-
-const MAX_NAME_LENGTH = 200;
 
 export async function handleList(
   request: Request,
