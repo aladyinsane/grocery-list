@@ -8,7 +8,7 @@ src/sync/engine.ts   the poll loop, the durable queue, status, categorizing on a
 src/sync/storage.ts  localStorage persistence and the token in the URL
 src/sync/client.ts   the two API calls
 src/addFromLink.ts   reading items from a link's fragment, and which are already listed
-src/ui/              ItemList, AddBar, SyncStatus, InstallHelp, Landing, AddFromLink
+src/ui/              ItemList, AddBar, SyncStatus, InstallHelp, Landing, AddFromLink, DroppedNotice
 ```
 
 ## How the client models sync
@@ -18,15 +18,31 @@ mutations the server hasn't acknowledged. What you see is the first with the sec
 replayed on top.
 
 That split is why the app feels normal with no signal, and why nothing typed can be lost:
-the queue is written to `localStorage` before any request goes out, and replaying it is
-deterministic. It also means the client never has to do conflict resolution — the server
-already did it, and local intent simply goes back on top.
+the queue is written to `localStorage` before any request goes out, a change leaves it only
+when the server has answered for it (see below), and replaying it is deterministic. It also
+means the client never has to do conflict resolution — the server already did it, and local
+intent simply goes back on top.
 
 **One rule worth not breaking:** a flush must never advance the sync cursor. Our write
 lands at the newest revision, but the revisions between the old cursor and that one belong
 to the other phone — everything it did while we were offline. Only `poll()`, which fetches
 a whole range, may move the cursor. `test/engine.test.ts` pins this; it is a bug that has
 already happened once.
+
+**When a change is dropped (changed 2026-12-23).** Only one answer drops a queued change:
+our API's own 400 saying `malformed mutation`, for something it can never accept, such as a
+name over 200 characters. The server refuses a whole batch for one bad change, so `flush()`
+halves the batch until the bad one is alone, drops only that, and sends the rest. Every
+other error keeps the queue and tries again, and a failed fetch never touches it. The phone says
+what was dropped in a box under the status line, which stays until someone taps OK.
+
+Before this, any 4xx except 404 emptied the whole queue, so one bad change couldn't block
+it forever. But a 403 or 429 can come from Cloudflare and pass, one bad change took every
+good one with it, and the next sync then said "Synced" over the loss.
+
+ADR-0005 section 2 says a change is removed "only once the server has acknowledged it". It
+doesn't cover a change the server will never accept. We count that refusal as the server's
+answer: retrying can't help, and keeping it would hold up everything queued behind it.
 
 ## Aisles
 

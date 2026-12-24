@@ -1,10 +1,11 @@
 /**
  * Durable client state (ADR-0005 section 2).
  *
- * The mutation queue is written to localStorage *before* anything is sent, and cleared
- * only once the server has acknowledged it. iOS will freeze and eventually kill a
- * backgrounded web app without warning; the queue has to survive that, a crash, and a
- * reboot, because the alternative is an item the user typed quietly evaporating.
+ * The mutation queue is written to localStorage *before* anything is sent, and a change
+ * leaves it only once the server has taken it, or refused it as one it can never accept.
+ * iOS will freeze and eventually kill a backgrounded web app without warning; the queue
+ * has to survive that, a crash, and a reboot, because the alternative is an item the user
+ * typed quietly evaporating.
  *
  * Every read is defensive. Safari can clear this store, and a corrupted or absent value
  * has to degrade to "start from a clean slate and resync" rather than a blank screen.
@@ -15,11 +16,20 @@ import type { ItemMap } from './merge.js';
 
 const KEY = 'grocery-list:v1';
 
+/** A change the server refused for good, kept until the user has seen it. */
+export interface DroppedChange {
+  /** Whether a whole item was lost, or only a change to one that is still there. */
+  kind: 'item' | 'change';
+  /** The name on the list, or null when the change wasn't about one known item. */
+  name: string | null;
+}
+
 export interface PersistedState {
   token: string;
   revision: number;
   server: ItemMap;
   pending: Mutation[];
+  dropped: DroppedChange[];
 }
 
 export function load(token: string): PersistedState | null {
@@ -38,6 +48,8 @@ export function load(token: string): PersistedState | null {
       revision: parsed.revision,
       server: parsed.server,
       pending: parsed.pending,
+      // Absent in anything saved before 2026-12-23, which must still load with its queue.
+      dropped: Array.isArray(parsed.dropped) ? parsed.dropped : [],
     };
   } catch {
     return null;

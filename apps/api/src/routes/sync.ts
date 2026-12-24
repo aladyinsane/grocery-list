@@ -1,6 +1,12 @@
 /** The two sync endpoints (ADR-0005). Both are idempotent and safe to retry. */
 
-import { isCategory, type ListResponse, type Mutation, type MutationsResponse } from '@grocery/shared';
+import {
+  isCategory,
+  MALFORMED_MUTATION,
+  type ListResponse,
+  type Mutation,
+  type MutationsResponse,
+} from '@grocery/shared';
 import { applyMutations, listChanges, type Env, type Household } from '../db.js';
 import { badRequest, json } from '../http.js';
 
@@ -41,7 +47,7 @@ export async function handleMutations(
   const validated: Mutation[] = [];
   for (const candidate of mutations) {
     const mutation = validate(candidate);
-    if (!mutation) return badRequest('malformed mutation');
+    if (!mutation) return badRequest(MALFORMED_MUTATION);
     validated.push(mutation);
   }
 

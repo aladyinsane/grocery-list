@@ -96,6 +96,14 @@ export interface MutationsResponse {
   items: Item[];
 }
 
+/**
+ * The `error` in the 400 for a batch holding a change that can never be accepted.
+ *
+ * The one answer that lets the app drop a change, so both halves share it. A bare 400
+ * isn't enough: something in front of the Worker can send one too.
+ */
+export const MALFORMED_MUTATION = 'malformed mutation';
+
 /** `POST /api/households` — the plaintext token is returned here and never again. */
 export interface CreateHouseholdResponse {
   token: string;

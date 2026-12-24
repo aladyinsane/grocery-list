@@ -363,6 +363,16 @@ body {
   cursor: pointer;
 }
 
+/* A long name can be one unbroken word, which must wrap rather than widen the page. */
+.dropped__line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dropped__line + .dropped__line {
+  margin-top: 0.5rem;
+}
+
 .landing {
   padding-top: 3rem;
 }

@@ -177,3 +177,218 @@ describe('when the network is gone', () => {
     expect(new SyncEngine('a-different-token').getSnapshot().items).toEqual([]);
   });
 });
+
+/**
+ * Nothing leaves the queue unless the server took it or can never take it.
+ *
+ * Any 4xx except 404 used to empty the whole queue, even one that came from Cloudflare
+ * rather than our API, and even one that answered a fetch. The next good sync then said
+ * "Synced", so the loss was invisible.
+ */
+describe('when a request is refused', () => {
+  type Respond = (url: string, sent: Mutation[]) => Response | undefined;
+
+  /**
+   * A server that refuses the names the real one does and remembers what it took.
+   * `respond` can answer first, standing in for whatever sits in front of our API.
+   */
+  function stubApi(initial: Respond) {
+    const taken: Item[] = [];
+    const api = {
+      respond: initial,
+      requests: 0,
+      names: () => taken.map((item) => item.name),
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        api.requests += 1;
+        const sent = init?.body
+          ? (JSON.parse(String(init.body)) as { mutations: Mutation[] }).mutations
+          : [];
+        const early = api.respond(url, sent);
+        if (early) return early;
+        if (url.startsWith('/api/mutations')) {
+          // All or nothing, like the real endpoint: one bad change refuses the batch.
+          if (sent.some((m) => 'name' in m && m.name.length > 200)) return malformed();
+          for (const m of sent) {
+            if (m.op !== 'addItem' || taken.some((item) => item.id === m.itemId)) continue;
+            taken.push({
+              ...otherPhonesItem,
+              id: m.itemId,
+              name: m.name,
+              category: m.category,
+              createdAt: m.clientTime,
+              revision: taken.length + 1,
+            });
+          }
+        }
+        return Response.json({ revision: taken.length, items: taken, resync: false });
+      }),
+    );
+    return api;
+  }
+
+  const malformed = () => Response.json({ error: 'malformed mutation' }, { status: 400 });
+  const noSignal: Respond = () => {
+    throw new TypeError('Failed to fetch');
+  };
+  const working: Respond = () => undefined;
+
+  /** A started engine, plus a way to make it try again without waiting for the timer. */
+  function startEngine() {
+    const handlers = new Map<string, () => void>();
+    vi.stubGlobal('window', {
+      addEventListener: (type: string, handler: () => void) => void handlers.set(type, handler),
+      removeEventListener() {},
+    });
+    const engine = new SyncEngine('token');
+    engine.start();
+    return { engine, retry: () => handlers.get('online')?.() };
+  }
+
+  it.each([403, 405, 408, 429])('keeps the queue through a %i and sends it later', async (status) => {
+    const api = stubApi((url) =>
+      url.startsWith('/api/mutations') ? new Response('no', { status }) : undefined,
+    );
+    const { engine, retry } = startEngine();
+    engine.addItem('jam');
+    engine.addItem('bread');
+
+    await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('offline'));
+    expect(engine.getSnapshot().pendingCount).toBe(2);
+    expect(new SyncEngine('token').getSnapshot().pendingCount).toBe(2);
+
+    api.respond = working;
+    retry();
+    await vi.waitFor(() => expect(engine.getSnapshot().pendingCount).toBe(0));
+    expect(api.names()).toEqual(['jam', 'bread']);
+  });
+
+  it('keeps the queue through a 400 that did not come from our API', async () => {
+    stubApi((url) =>
+      url.startsWith('/api/mutations')
+        ? new Response('<h1>400 Bad Request</h1>', { status: 400 })
+        : undefined,
+    );
+    const { engine } = startEngine();
+    engine.addItem('jam');
+
+    await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('offline'));
+    expect(engine.getSnapshot().pendingCount).toBe(1);
+  });
+
+  it('drops only the change that can never succeed, and sends the rest', async () => {
+    const api = stubApi(noSignal);
+    const { engine, retry } = startEngine();
+    engine.addItem('jam');
+    engine.addItem('x'.repeat(201));
+    engine.addItem('bread');
+    await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('offline'));
+    expect(engine.getSnapshot().pendingCount).toBe(3);
+
+    api.respond = working;
+    retry();
+    await vi.waitFor(() => expect(engine.getSnapshot().pendingCount).toBe(0));
+    expect(api.names()).toEqual(['jam', 'bread']);
+    await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('synced'));
+    expect(engine.getSnapshot().items.map((item) => item.name).sort()).toEqual(['bread', 'jam']);
+  });
+
+  it('says what it dropped until that is dismissed, even across a restart', async () => {
+    stubApi(working);
+    const { engine } = startEngine();
+    const milk = engine.addItem('oat milk')!;
+    engine.addItem('x'.repeat(201));
+    engine.rename(milk, 'y'.repeat(201));
+    engine.rename(milk, 'z'.repeat(201)); // the same loss again, said once
+
+    const expected = [
+      { kind: 'item', name: 'x'.repeat(201) },
+      { kind: 'change', name: 'oat milk' },
+    ];
+    await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('synced'));
+    expect(engine.getSnapshot().dropped).toEqual(expected);
+    expect(new SyncEngine('token').getSnapshot().dropped).toEqual(expected);
+
+    engine.dismissDropped();
+    expect(engine.getSnapshot().dropped).toEqual([]);
+    expect(new SyncEngine('token').getSnapshot().dropped).toEqual([]);
+  });
+
+  it('still loads a queue saved before dropped changes were recorded', () => {
+    const pending: Mutation[] = [
+      { op: 'addItem', itemId: 'a', name: 'jam', category: 'Other', clientTime: 1 },
+    ];
+    localStorage.setItem(
+      'grocery-list:v1',
+      JSON.stringify({ token: 'token', revision: 0, server: {}, pending }),
+    );
+    const snapshot = new SyncEngine('token').getSnapshot();
+    expect(snapshot.pendingCount).toBe(1);
+    expect(snapshot.dropped).toEqual([]);
+  });
+
+  it('never says "Synced" while refused changes are still being worked through', async () => {
+    const api = stubApi(noSignal);
+    const { engine, retry } = startEngine();
+    // Enough bad changes that finding them all takes more requests than one tick allows.
+    for (let i = 0; i < 12; i += 1) engine.addItem('x'.repeat(201));
+    engine.addItem('jam');
+    await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('offline'));
+
+    const claims: number[] = [];
+    engine.subscribe(() => {
+      const { status, pendingCount } = engine.getSnapshot();
+      if (status === 'synced') claims.push(pendingCount);
+    });
+    api.respond = working;
+    await vi.waitFor(() => {
+      retry();
+      expect(api.names()).toEqual(['jam']);
+    });
+    await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('synced'));
+    expect(claims.every((pending) => pending === 0)).toBe(true);
+  });
+
+  it('gets a full batch past one bad change, wherever it sits', async () => {
+    for (const position of [0, 250, 499]) {
+      localStorage.removeItem('grocery-list:v1');
+      const api = stubApi(noSignal);
+      const names = Array.from({ length: 500 }, (_, i) =>
+        i === position ? 'x'.repeat(201) : `item ${i}`,
+      );
+      const pending: Mutation[] = names.map((name, i) => ({
+        op: 'addItem', itemId: `id-${i}`, name, category: 'Other', clientTime: i + 1,
+      }));
+      localStorage.setItem(
+        'grocery-list:v1',
+        JSON.stringify({ token: 'token', revision: 0, server: {}, pending }),
+      );
+      api.respond = working;
+      const { engine, retry } = startEngine();
+      await vi.waitFor(() => {
+        retry();
+        expect(engine.getSnapshot().pendingCount).toBe(0);
+      });
+      expect(api.names()).toEqual(names.filter((_, i) => i !== position));
+    }
+  });
+
+  it.each([400, 403])('never drops a queued change because a fetch got a %i', async (status) => {
+    let addedDuringFetch = false;
+    const api = stubApi((url) => {
+      if (!url.startsWith('/api/list')) return undefined;
+      // The change lands while the fetch is in the air, so it is still queued when the
+      // fetch is refused. Our own 400 body, to show that even that is not a verdict here.
+      if (!addedDuringFetch) {
+        addedDuringFetch = true;
+        engine.addItem('bread');
+      }
+      return status === 400 ? malformed() : new Response('no', { status });
+    });
+    const { engine } = startEngine();
+
+    await vi.waitFor(() => expect(api.names()).toEqual(['bread']));
+  });
+});
