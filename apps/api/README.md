@@ -22,6 +22,10 @@ reads that value back with a subquery. A whole mutation batch therefore lands at
 under one revision number, with no window in which the counter has moved but the items it
 describes have not.
 
+`GET /api/list` reads the household's counters and the items in one batch too. Otherwise a
+write landing between the two reads could purge a delete the phone hadn't seen, and the
+phone would keep that item without being told to resync.
+
 The individual statements are written so that replaying them changes nothing: inserts
 collide on the client-generated id, and field updates only fire when the incoming
 timestamp beats the stored one. That is what makes the endpoint safe to retry blindly.

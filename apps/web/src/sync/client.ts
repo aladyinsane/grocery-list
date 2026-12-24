@@ -31,7 +31,13 @@ export async function fetchChanges(token: string, since: number): Promise<ListRe
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!response.ok) throw new ApiError('could not load the list', response.status);
-  return (await response.json()) as ListResponse;
+  // As in pushMutations, a 200 can come from something else. Saving a cursor that isn't a
+  // number would make the next open throw the saved copy away, unsent changes included.
+  const result = (await response.json()) as ListResponse | null;
+  if (typeof result?.revision !== 'number' || !Array.isArray(result.items)) {
+    throw new ApiError('the reply was not from our API', response.status);
+  }
+  return result;
 }
 
 export async function pushMutations(
