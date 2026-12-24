@@ -7,10 +7,9 @@ What runs: live app on Cloudflare for two users.
 
 ## In progress
 
-## Ready
+- Merge PR #35 once Lauren says yes: it ignores a bad poll reply, and reads the household and its items together. `qa-peer` is checking it.
 
-- Check that a poll's reply has a revision and a list of items before saving it (`fetchChanges` in `client.ts`). A bad one could make the app drop its saved queue at the next open. Our API never sends one; found by `qa-peer` on PR #33.
-- Read the household and its items in one `db.batch()` in `/api/list`. If another phone's write lands between the two reads and purges a delete over 30 days old that this phone never saw, the deleted item stays on its screen. Very rare and older than PR #33, where `qa-peer` found it.
+## Ready
 
 ## Done
 
