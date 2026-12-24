@@ -1,5 +1,5 @@
 /**
- * Grocery aisles, in the order you walk a shop (ADR-0008).
+ * Grocery aisles, in the order you walk a store (ADR-0008).
  *
  * "Other" is always last: it is where anything unrecognized lands, and it is the one
  * category the user is expected to correct from.
@@ -25,7 +25,7 @@ export function isCategory(value: unknown): value is Category {
   return typeof value === 'string' && (CATEGORIES as readonly string[]).includes(value);
 }
 
-/** Where a category sits on the walk through the shop. Unknown values sort to the end. */
+/** Where a category sits on the walk through the store. Unknown values sort to the end. */
 export function categoryOrder(category: Category | null): number {
   const index = category === null ? -1 : CATEGORIES.indexOf(category);
   return index === -1 ? CATEGORIES.length : index;

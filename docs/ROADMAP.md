@@ -86,7 +86,7 @@ flow, which is the thing we most need to keep at two taps.
 mostly UI.
 
 **Per-store aisle ordering.** The order categories appear in, arranged to match the route
-through the shop we actually use. Only worth it once categorization exists.
+through the store we actually use. Only worth it once categorization exists.
 
 **Notify me when you add something.** Blocked on two things: iOS web push is only available
 to home-screen-installed PWAs and is not something ADR-0002 lets us depend on, and

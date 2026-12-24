@@ -105,7 +105,7 @@ describe('remembering a correction', () => {
 });
 
 describe('the aisles themselves', () => {
-  it('walks the shop in a fixed order, ending in Other', () => {
+  it('walks the store in a fixed order, ending in Other', () => {
     expect(CATEGORIES[0]).toBe('Produce');
     expect(CATEGORIES[CATEGORIES.length - 1]).toBe('Other');
   });

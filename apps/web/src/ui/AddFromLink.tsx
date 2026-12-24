@@ -91,6 +91,9 @@ export function AddFromLink({ request, snapshot, getSnapshot, onAdd, onClose }: 
   const synced = useRef(false);
 
   if (added !== null) {
+    // No test covers these two lines, which keep "Synced" on screen once it has shown:
+    // nextOutcome is tested, but not that the panel remembers. That needs a DOM test setup,
+    // a new dependency. If you change this panel, add one.
     const outcome = nextOutcome(synced.current ? 'synced' : null, snapshot, added);
     synced.current = outcome === 'synced';
     return (

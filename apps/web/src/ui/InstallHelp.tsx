@@ -42,7 +42,7 @@ function AddToHomeScreenHelp({ onDismiss }: { onDismiss?: () => void }) {
       </ol>
       <p className="install__note">
         Then open it from the icon on your home screen. You’ll never have to sign in, and
-        it works in the shop even with no signal.
+        it works in the store even with no signal.
       </p>
       {onDismiss && (
         <button className="install__dismiss" type="button" onClick={onDismiss}>
