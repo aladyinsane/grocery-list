@@ -7,7 +7,7 @@ What runs: live app on Cloudflare for two users.
 
 ## In progress
 
-- Make "Clear checked" safe to resend: it will name the items that were checked when it was tapped, so a second send can't delete anything else. Building; next is a PR and `qa-peer`.
+- Make "Clear checked" safe to resend: it will name the items that were checked when it was tapped, so a second send can't delete anything else. Built, PR open; `qa-peer` is checking it, then Lauren merges.
 
 ## Ready
 
