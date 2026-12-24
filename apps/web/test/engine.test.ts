@@ -295,6 +295,52 @@ describe('when a request is refused', () => {
     expect(engine.getSnapshot().items.map((item) => item.name).sort()).toEqual(['bread', 'jam']);
   });
 
+  it('never says "Synced" while refused changes are still being worked through', async () => {
+    const api = stubApi(noSignal);
+    const { engine, retry } = startEngine();
+    // Enough bad changes that finding them all takes more requests than one tick allows.
+    for (let i = 0; i < 12; i += 1) engine.addItem('x'.repeat(201));
+    engine.addItem('jam');
+    await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('offline'));
+
+    const claims: number[] = [];
+    engine.subscribe(() => {
+      const { status, pendingCount } = engine.getSnapshot();
+      if (status === 'synced') claims.push(pendingCount);
+    });
+    api.respond = working;
+    await vi.waitFor(() => {
+      retry();
+      expect(api.names()).toEqual(['jam']);
+    });
+    await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('synced'));
+    expect(claims.every((pending) => pending === 0)).toBe(true);
+  });
+
+  it('gets a full batch past one bad change, wherever it sits', async () => {
+    for (const position of [0, 250, 499]) {
+      localStorage.removeItem('grocery-list:v1');
+      const api = stubApi(noSignal);
+      const names = Array.from({ length: 500 }, (_, i) =>
+        i === position ? 'x'.repeat(201) : `item ${i}`,
+      );
+      const pending: Mutation[] = names.map((name, i) => ({
+        op: 'addItem', itemId: `id-${i}`, name, category: 'Other', clientTime: i + 1,
+      }));
+      localStorage.setItem(
+        'grocery-list:v1',
+        JSON.stringify({ token: 'token', revision: 0, server: {}, pending }),
+      );
+      api.respond = working;
+      const { engine, retry } = startEngine();
+      await vi.waitFor(() => {
+        retry();
+        expect(engine.getSnapshot().pendingCount).toBe(0);
+      });
+      expect(api.names()).toEqual(names.filter((_, i) => i !== position));
+    }
+  });
+
   it.each([400, 403])('never drops a queued change because a fetch got a %i', async (status) => {
     let addedDuringFetch = false;
     const api = stubApi((url) => {

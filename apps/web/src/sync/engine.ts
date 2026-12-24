@@ -15,8 +15,9 @@ import {
   type Category,
   type Item,
   type Mutation,
+  type MutationsResponse,
 } from '@grocery/shared';
-import { ApiError, fetchChanges, pushMutations } from './client.js';
+import { fetchChanges, pushMutations, RefusedError } from './client.js';
 import { highestRevision, mergeChanges, replay, visibleItems, type ItemMap } from './merge.js';
 import { load, save } from './storage.js';
 
@@ -39,7 +40,12 @@ const IDLE_INTERVAL_MS = 10_000;
 const ACTIVE_WINDOW_MS = 2 * 60 * 1000;
 /** Matches the server's per-request cap. */
 const MAX_BATCH = 500;
-/** Stops a pathological backlog from monopolizing one tick. */
+/**
+ * Stops a pathological backlog from monopolizing one tick.
+ *
+ * Not below 10: that is what halving a full batch down to one change takes, and a tick
+ * that stopped short would start over from the full batch every time.
+ */
 const MAX_BATCHES_PER_TICK = 10;
 
 export class SyncEngine {
@@ -208,14 +214,10 @@ export class SyncEngine {
       this.online = true;
       this.lastSyncedAt = Date.now();
       this.loaded = true;
-    } catch (error) {
-      // A 4xx means the request itself was wrong and retrying cannot help, so drop the
-      // queue rather than wedging the app on a poison mutation. Anything else -- no
-      // signal, a timeout, a 5xx -- keeps the queue and tries again next tick.
-      if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
-        if (error.status !== 404) this.pending = [];
-        this.persist();
-      }
+    } catch {
+      // Whatever went wrong -- no signal, a 5xx, a 403 or 429 from something in front of
+      // our API -- can pass, so the queue stays and the next tick tries again. The one
+      // answer that can't pass never gets here: flush() deals with it.
       this.online = false;
     } finally {
       this.inFlight = false;
@@ -228,10 +230,33 @@ export class SyncEngine {
     }
   }
 
+  /**
+   * Send the queue, oldest first.
+   *
+   * The server takes a batch whole or not at all, so one change it can never accept
+   * refuses all of them. Halving until that change is alone lets it be dropped by itself
+   * instead of blocking the others or taking them with it. Resending is safe because
+   * every operation is idempotent (ADR-0005).
+   */
   private async flush(): Promise<void> {
+    let size = MAX_BATCH;
     for (let i = 0; i < MAX_BATCHES_PER_TICK && this.pending.length > 0; i += 1) {
-      const batch = this.pending.slice(0, MAX_BATCH);
-      const result = await pushMutations(this.token, batch);
+      const batch = this.pending.slice(0, size);
+      let result: MutationsResponse;
+      try {
+        result = await pushMutations(this.token, batch);
+      } catch (error) {
+        if (!(error instanceof RefusedError)) throw error;
+        if (batch.length > 1) {
+          size = Math.ceil(batch.length / 2);
+        } else {
+          this.pending = this.pending.slice(1);
+          size = MAX_BATCH;
+          this.persist();
+          this.emit();
+        }
+        continue;
+      }
       // Only the mutations we actually sent leave the queue; anything queued while the
       // request was in flight stays for the next pass.
       this.pending = this.pending.slice(batch.length);
@@ -279,7 +304,8 @@ export class SyncEngine {
     // Only call it "syncing" when there is unsent work. A routine poll flickering the
     // status every three seconds would train people to ignore the one line on screen
     // that has to be believed (principle 2).
-    if (this.inFlight && this.pending.length > 0) return 'syncing';
+    // Unsent work counts even between requests: a tick can end with some still queued.
+    if (this.pending.length > 0) return 'syncing';
     return 'synced';
   }
 

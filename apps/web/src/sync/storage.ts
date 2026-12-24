@@ -1,8 +1,8 @@
 /**
  * Durable client state (ADR-0005 section 2).
  *
- * The mutation queue is written to localStorage *before* anything is sent, and cleared
- * only once the server has acknowledged it. iOS will freeze and eventually kill a
+ * The mutation queue is written to localStorage *before* anything is sent, and a change
+ * leaves it only once the server has taken it, or refused it as one it can never accept. iOS will freeze and eventually kill a
  * backgrounded web app without warning; the queue has to survive that, a crash, and a
  * reboot, because the alternative is an item the user typed quietly evaporating.
  *

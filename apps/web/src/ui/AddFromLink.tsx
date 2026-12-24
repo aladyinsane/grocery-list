@@ -32,8 +32,8 @@ export type AddOutcome = 'sending' | 'offline' | 'synced' | 'missing';
 
 /**
  * What to say after Add. "Synced" needs every item this Add created to be confirmed by
- * the server, by id. An empty queue isn't proof (the engine drops a batch the server
- * rejects, and the next poll still succeeds), and neither is a name match (it could be
+ * the server, by id. An empty queue isn't proof (the engine drops a change the server
+ * refuses, and the next poll still succeeds), and neither is a name match (it could be
  * an older, checked-off item of the same name).
  *
  * `wasSynced` latches it: once confirmed, the other phone checking off, renaming or

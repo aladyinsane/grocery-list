@@ -168,7 +168,7 @@ describe('saying the added items are synced', () => {
   });
 });
 
-describe('a batch the server rejects', () => {
+describe('a change the server refuses', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   function stubBrowser(mutationStatus: number): void {
@@ -191,7 +191,7 @@ describe('a batch the server rejects', () => {
       'fetch',
       vi.fn(async (url: string) =>
         url.startsWith('/api/mutations')
-          ? new Response(JSON.stringify({ error: 'bad' }), { status: mutationStatus })
+          ? new Response(JSON.stringify({ error: 'malformed mutation' }), { status: mutationStatus })
           : new Response(JSON.stringify({ revision: 2, items: [oldEggs], resync: false }), {
               status: 200,
             }),
@@ -199,16 +199,13 @@ describe('a batch the server rejects', () => {
     );
   }
 
-  it('is not called synced after a later poll works', async () => {
-    // The engine drops a batch the server answers with a 4xx, and the next poll still
-    // succeeds with an empty queue -- and finds the old "eggs" by name.
+  it('is not called added once the list syncs without it', async () => {
+    // The engine drops a change the server can never accept, and the poll that follows
+    // still succeeds with an empty queue -- and finds the old "eggs" by name.
     stubBrowser(400);
     const engine = new SyncEngine('token');
     const id = engine.addItem('eggs')!;
-    await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('offline'));
-    engine.start(); // a later sync, as the timer or a focus event would run
     await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('synced'));
-    engine.stop();
     expect(engine.getSnapshot().pendingCount).toBe(0);
     expect(engine.getSnapshot().items.map((i) => i.name)).toEqual(['eggs']);
     expect(addOutcome(engine.getSnapshot(), [id])).toBe('missing');

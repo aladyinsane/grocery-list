@@ -1,10 +1,11 @@
 /** Thin wrappers over the two sync endpoints. Both are safe to retry. */
 
-import type {
-  CreateHouseholdResponse,
-  ListResponse,
-  Mutation,
-  MutationsResponse,
+import {
+  MALFORMED_MUTATION,
+  type CreateHouseholdResponse,
+  type ListResponse,
+  type Mutation,
+  type MutationsResponse,
 } from '@grocery/shared';
 
 export class ApiError extends Error {
@@ -15,6 +16,9 @@ export class ApiError extends Error {
     super(message);
   }
 }
+
+/** Our API looked at the changes and at least one can never be accepted. */
+export class RefusedError extends ApiError {}
 
 export async function createHousehold(): Promise<CreateHouseholdResponse> {
   const response = await fetch('/api/households', { method: 'POST' });
@@ -42,6 +46,20 @@ export async function pushMutations(
     },
     body: JSON.stringify({ mutations }),
   });
-  if (!response.ok) throw new ApiError('could not save changes', response.status);
+  if (!response.ok) {
+    if (response.status === 400 && (await errorIn(response)) === MALFORMED_MUTATION) {
+      throw new RefusedError('a change was refused', response.status);
+    }
+    throw new ApiError('could not save changes', response.status);
+  }
   return (await response.json()) as MutationsResponse;
+}
+
+/** The `error` our API puts in a refusal, or null when the body isn't one of ours. */
+async function errorIn(response: Response): Promise<unknown> {
+  try {
+    return ((await response.json()) as { error?: unknown } | null)?.error ?? null;
+  } catch {
+    return null;
+  }
 }
