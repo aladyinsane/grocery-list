@@ -246,8 +246,8 @@ export class SyncEngine {
    *
    * The server takes a batch whole or not at all, so one change it can never accept
    * refuses all of them. Halving until that change is alone lets it be dropped by itself
-   * instead of blocking the others or taking them with it. Resending is safe because
-   * every operation is idempotent (ADR-0005).
+   * instead of blocking the others or taking them with it. Resending the halves is safe
+   * because a refused batch wrote nothing.
    */
   private async flush(): Promise<void> {
     let size = MAX_BATCH;

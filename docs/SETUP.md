@@ -68,8 +68,9 @@ No. The link is all there is. Tapping the icon always opens straight into the li
 
 **What if I have no signal at the shop?**
 It still works. Add and check things off normally — it says "Offline — 2 changes waiting"
-at the top and sends everything as soon as you have signal again. Nothing gets lost, even
-if you close the app or your phone restarts in between.
+at the top and sends everything as soon as you have signal again. Your changes are
+kept even if you close the app or your phone restarts in between. If one can't be saved, the
+app tells you which.
 
 **How do I know it's up to date?**
 Look at the line under "Groceries." It always tells you: "Synced just now," "Syncing…," or

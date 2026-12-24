@@ -19,8 +19,9 @@ replayed on top.
 
 That split is why the app feels normal with no signal, and why nothing typed can be lost:
 the queue is written to `localStorage` before any request goes out, a change leaves it only
-when the server has answered for it (see below), and replaying it is deterministic. It also means the client never has to do conflict resolution — the server
-already did it, and local intent simply goes back on top.
+when the server has answered for it (see below), and replaying it is deterministic. It also
+means the client never has to do conflict resolution — the server already did it, and local
+intent simply goes back on top.
 
 **One rule worth not breaking:** a flush must never advance the sync cursor. Our write
 lands at the newest revision, but the revisions between the old cursor and that one belong
