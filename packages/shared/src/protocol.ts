@@ -12,8 +12,8 @@ import type { Item, Revision, Timestamp } from './types.js';
 
 /**
  * The longest item name the API accepts, as `string.length` counts it. An input's
- * `maxLength` counts the same way, so the app can stop typing exactly where the API would
- * refuse the name.
+ * `maxLength` counts the same way (Safari before 2023 counted an emoji as 1), so the app can
+ * stop typing exactly where the API would refuse the name.
  */
 export const MAX_NAME_LENGTH = 200;
 
