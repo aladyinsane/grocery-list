@@ -26,6 +26,12 @@ describes have not.
 write landing between the two reads could purge a delete the phone hadn't seen, and the
 phone would keep that item without being told to resync.
 
+**A deleted item can come back in one rare case, and we accept it (2026-12-24).** A phone's
+add is saved but the reply is lost, the other phone deletes the item, and the first phone
+stays offline for more than 30 days. By the time it sends the add again, the record of the
+delete is gone, so the item is added again. Nothing is lost and both phones agree. Someone
+just deletes it again.
+
 The individual statements are written so that replaying them changes nothing: inserts
 collide on the client-generated id, and field updates only fire when the incoming
 timestamp beats the stored one. That is what makes the endpoint safe to retry blindly.
