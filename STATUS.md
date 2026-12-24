@@ -5,8 +5,6 @@ What runs: live app on Cloudflare for two users.
 
 ## Waiting on Lauren
 
-- Decide on PR #31 ("Clear checked" deletes only the items it was tapped for), and merge it if the remaining case is OK: an item unchecked and checked again on the other phone before the clear arrives is still deleted.
-
 ## In progress
 
 ## Ready
@@ -19,6 +17,7 @@ What runs: live app on Cloudflare for two users.
 
 ## Done
 
+- 2026-12-24: PR #31 merged and deployed: "Clear checked" deletes only the items it was tapped for, so sending it twice can't delete others checked since. Lauren accepted the rare case left (an item unchecked and checked again before the clear arrives) and confirmed both phones say "Synced".
 - 2026-12-24: PR #30 merged and deployed: item names stop at the 200 characters the API accepts, in the add bar and the rename field. Lauren confirmed the phone says "Synced".
 - 2026-12-23: PR #29 merged and deployed: a refused request no longer throws away unsynced changes. Only a change the API can never accept is dropped, and a box names it until someone taps OK. Lauren confirmed both phones say "Synced".
 - 2026-12-23: PR #28 merged and deployed: the icon opens the list again when the phone has lost its saved copy ("Response served by service worker has redirections"). Checked on the live site in desktop Edge, and Lauren confirmed on the iPhone that the list opens and says "Synced".
