@@ -295,6 +295,40 @@ describe('when a request is refused', () => {
     expect(engine.getSnapshot().items.map((item) => item.name).sort()).toEqual(['bread', 'jam']);
   });
 
+  it('says what it dropped until that is dismissed, even across a restart', async () => {
+    stubApi(working);
+    const { engine } = startEngine();
+    const milk = engine.addItem('oat milk')!;
+    engine.addItem('x'.repeat(201));
+    engine.rename(milk, 'y'.repeat(201));
+    engine.rename(milk, 'z'.repeat(201)); // the same loss again, said once
+
+    const expected = [
+      { kind: 'item', name: 'x'.repeat(201) },
+      { kind: 'change', name: 'oat milk' },
+    ];
+    await vi.waitFor(() => expect(engine.getSnapshot().status).toBe('synced'));
+    expect(engine.getSnapshot().dropped).toEqual(expected);
+    expect(new SyncEngine('token').getSnapshot().dropped).toEqual(expected);
+
+    engine.dismissDropped();
+    expect(engine.getSnapshot().dropped).toEqual([]);
+    expect(new SyncEngine('token').getSnapshot().dropped).toEqual([]);
+  });
+
+  it('still loads a queue saved before dropped changes were recorded', () => {
+    const pending: Mutation[] = [
+      { op: 'addItem', itemId: 'a', name: 'jam', category: 'Other', clientTime: 1 },
+    ];
+    localStorage.setItem(
+      'grocery-list:v1',
+      JSON.stringify({ token: 'token', revision: 0, server: {}, pending }),
+    );
+    const snapshot = new SyncEngine('token').getSnapshot();
+    expect(snapshot.pendingCount).toBe(1);
+    expect(snapshot.dropped).toEqual([]);
+  });
+
   it('never says "Synced" while refused changes are still being worked through', async () => {
     const api = stubApi(noSignal);
     const { engine, retry } = startEngine();

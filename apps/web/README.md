@@ -32,7 +32,8 @@ already happened once.
 our API's own 400 saying `malformed mutation`, for something it can never accept, such as a
 name over 200 characters. The server refuses a whole batch for one bad change, so `flush()`
 halves the batch until the bad one is alone, drops only that, and sends the rest. Every
-other error keeps the queue and tries again, and a failed fetch never touches it.
+other error keeps the queue and tries again, and a failed fetch never touches it. The phone says
+what was dropped in a box under the status line, which stays until someone taps OK.
 
 Before this, any 4xx except 404 emptied the whole queue, so one bad change couldn't block
 it forever. But a 403 or 429 can come from Cloudflare and pass, one bad change took every

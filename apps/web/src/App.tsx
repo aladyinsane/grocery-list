@@ -3,6 +3,7 @@ import { parseAddFragment, type AddRequest } from './addFromLink.js';
 import { SyncEngine, tokenFromLocation } from './sync/index.js';
 import { AddFromLink } from './ui/AddFromLink.js';
 import { AddBar } from './ui/AddBar.js';
+import { DroppedNotice } from './ui/DroppedNotice.js';
 import { InstallHelp, shouldPromptInstall } from './ui/InstallHelp.js';
 import { ItemList } from './ui/ItemList.js';
 import { pointManifestAtHousehold } from './ui/manifest.js';
@@ -86,6 +87,8 @@ function List({ token }: { token: string }) {
         </button>
         <SyncStatus snapshot={snapshot} />
       </header>
+
+      <DroppedNotice dropped={snapshot.dropped} onDismiss={() => engine.dismissDropped()} />
 
       {showBanner && (
         <InstallHelp

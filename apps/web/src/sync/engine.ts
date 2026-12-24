@@ -19,7 +19,7 @@ import {
 } from '@grocery/shared';
 import { fetchChanges, pushMutations, RefusedError } from './client.js';
 import { highestRevision, mergeChanges, replay, visibleItems, type ItemMap } from './merge.js';
-import { load, save } from './storage.js';
+import { load, save, type DroppedChange } from './storage.js';
 
 export type SyncStatus = 'synced' | 'syncing' | 'offline';
 
@@ -27,6 +27,8 @@ export interface SyncSnapshot {
   items: Item[];
   status: SyncStatus;
   pendingCount: number;
+  /** Changes the server refused for good, until the user dismisses them. */
+  dropped: DroppedChange[];
   lastSyncedAt: number | null;
   /** False until we have either restored a cached list or heard from the server. */
   loaded: boolean;
@@ -51,6 +53,7 @@ const MAX_BATCHES_PER_TICK = 10;
 export class SyncEngine {
   private server: ItemMap = {};
   private pending: Mutation[] = [];
+  private dropped: DroppedChange[] = [];
   private revision = 0;
   private online = true;
   private inFlight = false;
@@ -67,6 +70,7 @@ export class SyncEngine {
     if (restored) {
       this.server = restored.server;
       this.pending = restored.pending;
+      this.dropped = restored.dropped;
       this.revision = restored.revision;
       // A cached list renders instantly on a cold open with no signal, which is most of
       // the point of installing this to the home screen at all.
@@ -142,6 +146,13 @@ export class SyncEngine {
 
   clearChecked(): void {
     this.enqueue({ op: 'clearChecked', clientTime: Date.now() });
+  }
+
+  /** The user has read what couldn't be saved. */
+  dismissDropped(): void {
+    this.dropped = [];
+    this.persist();
+    this.emit();
   }
 
   // --- internals ----------------------------------------------------------------------
@@ -250,6 +261,7 @@ export class SyncEngine {
         if (batch.length > 1) {
           size = Math.ceil(batch.length / 2);
         } else {
+          this.noteDropped(batch[0]!);
           this.pending = this.pending.slice(1);
           size = MAX_BATCH;
           this.persist();
@@ -271,6 +283,22 @@ export class SyncEngine {
     }
   }
 
+  /** Remember a refused change, so the phone can say so instead of losing it silently. */
+  private noteDropped(mutation: Mutation): void {
+    // Everything queued earlier has already been sent, so the server copy has the name
+    // the user sees -- for a refused rename, the one the item still has.
+    const change: DroppedChange =
+      mutation.op === 'addItem'
+        ? { kind: 'item', name: mutation.name }
+        : {
+            kind: 'change',
+            name: 'itemId' in mutation ? (this.server[mutation.itemId]?.name ?? null) : null,
+          };
+    // Trying the same thing again shouldn't stack up the same sentence.
+    if (this.dropped.some((d) => d.kind === change.kind && d.name === change.name)) return;
+    this.dropped = [...this.dropped, change];
+  }
+
   private async poll(): Promise<void> {
     const response = await fetchChanges(this.token, this.revision);
     this.server = response.resync
@@ -286,6 +314,7 @@ export class SyncEngine {
       revision: this.revision,
       server: this.server,
       pending: this.pending,
+      dropped: this.dropped,
     });
   }
 
@@ -294,6 +323,7 @@ export class SyncEngine {
       items: visibleItems(replay(this.server, this.pending)),
       status: this.status(),
       pendingCount: this.pending.length,
+      dropped: this.dropped,
       lastSyncedAt: this.lastSyncedAt,
       loaded: this.loaded,
     };

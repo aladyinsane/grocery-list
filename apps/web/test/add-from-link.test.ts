@@ -40,6 +40,7 @@ function snapshot(over: Partial<SyncSnapshot>): SyncSnapshot {
     items: [],
     status: 'synced',
     pendingCount: 0,
+    dropped: [],
     lastSyncedAt: null,
     loaded: true,
     ...over,
