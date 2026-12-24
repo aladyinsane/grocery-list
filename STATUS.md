@@ -7,7 +7,7 @@ What runs: live app on Cloudflare for two users.
 
 ## In progress
 
-- Limit item names to 200 characters in the add bar and the rename field. Built, PR open; `qa-peer` is checking it, then Lauren merges.
+- Limit item names to 200 characters in the add bar and the rename field. PR 30 is checked and ready for Lauren to merge.
 
 ## Ready
 
