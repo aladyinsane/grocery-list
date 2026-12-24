@@ -7,12 +7,19 @@ What runs: live app on Cloudflare for two users.
 
 ## In progress
 
+- Stop the app from silently throwing away unsynced changes. In `syncNow` (`apps/web/src/sync/engine.ts`), any 4xx except 404 empties the whole queue; the next good sync then says "Synced". A 403 or 429 from Cloudflare would do it. So would an item name over 200 characters, which the API refuses and the app doesn't limit. Steps (waiting for Lauren's OK):
+  1. Write the failing tests in `apps/web/test/engine.test.ts`, in a worktree: 403, 408 and 429 keep the queue; one bad change among good ones; a failed fetch. Check: they fail on today's code, which proves the bug.
+  2. Fix the engine. Only the API's own "malformed mutation" 400 can drop a change; the batch is split until the bad change is alone, and only that one goes. Everything else keeps the queue and retries. Check: the new tests pass.
+  3. Show the "dropped" message, with the wording and place Lauren picks. It stays until dismissed, even if the app is closed. Check: Lauren looks at a screenshot at phone size.
+  4. Run the two-device check locally, open the PR, and have a fresh `qa-peer` check it. Check: the PR says what qa-peer found and what was fixed.
+  5. Lauren merges, which deploys. Check: the live app says "Synced" on both phones.
+
 ## Ready
 
 - Send the security headers on page loads too: `apps/api/src/http.ts` says they are on every response, but opening `/h/<token>` skips the Worker, so nothing stops another site from framing the app (found in the PR #28 check).
-- Stop the app from silently throwing away unsynced changes: in `syncNow` (`apps/web/src/sync/engine.ts`), any 4xx except 404 empties the queue, and the phone only says "Offline". A 403 or 429 from Cloudflare would lose real items. Keep the queue for errors that can pass, and say so when a change is dropped.
 - Add-from-link panel: no test covers the panel's two lines that keep "Synced" once shown (needs a DOM test setup such as jsdom, a new dev dependency; Lauren's call).
 - UI copy and ADR-0008 still say "shop" (InstallHelp "works in the shop", ADR-0008 "walk a shop"); American usage is "store". ADR-0008 is accepted, so only the UI copy can change.
+- Limit item names to 200 characters in the add bar and the rename field: the API refuses longer ones, so today they can never be saved.
 
 ## Done
 
