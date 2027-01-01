@@ -9,6 +9,8 @@ What runs: live app on Cloudflare for two users.
 
 ## Ready
 
+- Remove the `miniflare` > `ws` override in `package.json` once `miniflare` (through `wrangler`) ships ws 8.23.4 or later. Until then, a newer ws fix needs a manual bump. Check with `npm view miniflare dependencies.ws` (2027-01-01: 8.23.1).
+
 ## Done
 
 - 2026-12-24: PR #35 merged and deployed: a bad poll reply no longer loses changes, and the API reads the household and its items together. Lauren accepted one rare case, noted in `apps/api/README.md`. Both phones say "Synced".
